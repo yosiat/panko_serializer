@@ -47,7 +47,7 @@ GEM
       concurrent-ruby (~> 1.0)
     json (2.21.2)
     language_server-protocol (3.17.0.6)
-    lefthook (2.2.2)
+    lefthook (2.2.4)
     lint_roller (1.1.0)
     logger (1.7.0)
     memory_profiler (1.1.0)
@@ -58,7 +58,7 @@ GEM
     oj_serializers (3.0.2)
       oj (>= 3.14.0)
     parallel (2.3.0)
-    parser (3.3.13.0)
+    parser (3.3.14.0)
       ast (~> 2.4.1)
       racc
     prism (2.1.0)
@@ -91,7 +91,7 @@ GEM
       rubocop-ast (>= 1.49.0, < 2.0)
       ruby-progressbar (~> 1.7)
       unicode-display_width (>= 2.4.0, < 4.0)
-    rubocop-ast (1.52.0)
+    rubocop-ast (1.54.0)
       ast (~> 2.4)
       parser (>= 3.3.7.2)
       prism (>= 1.7)
@@ -162,4 +162,4 @@ DEPENDENCIES
   temping
 
 BUNDLED WITH
-  4.1.0
+  4.1.1
