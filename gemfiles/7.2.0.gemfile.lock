@@ -157,7 +157,7 @@ DEPENDENCIES
   rubocop-rspec
   sqlite3 (~> 1.4)
   stackprof
-  standard
+  standard (>= 1.57)
   standard-performance
   temping
 

@@ -30,7 +30,7 @@ end
 
 group :development, :test do
   gem "rubocop"
-  gem "standard"
+  gem "standard", ">= 1.57"
   gem "standard-performance"
   gem "rubocop-performance"
   gem "rubocop-rspec"
