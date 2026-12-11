@@ -17,13 +17,21 @@ class ScopeThreadingAuthorSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -51,6 +59,20 @@ class ScopeThreadingAuthorSerializer_Hash < Fixtures::BaseSerializer
       result
     end
   end
+
+  def _to_hash_unfiltered(record, context, scope)
+    if record.is_a?(Hash)
+      {
+        "id" => Panko::CodeGen.cast_datetime(record["id"]),
+        "name" => Panko::CodeGen.cast_datetime(record["name"])
+      }
+    else
+      {
+        "id" => Panko::CodeGen.cast_datetime(record.id),
+        "name" => Panko::CodeGen.cast_datetime(record.name)
+      }
+    end
+  end
 end
 
 class ScopeThreadingCommentSerializer_Hash < Fixtures::BaseSerializer
@@ -61,13 +83,21 @@ class ScopeThreadingCommentSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -107,6 +137,30 @@ class ScopeThreadingCommentSerializer_Hash < Fixtures::BaseSerializer
       result
     end
   end
+
+  def _to_hash_unfiltered(record, context, scope)
+    if record.is_a?(Hash)
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record["id"]),
+        "body" => Panko::CodeGen.cast_datetime(record["body"])
+      }
+      value = @cb_0.call(record, context, scope)
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
+      end
+      result
+    else
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record.id),
+        "body" => Panko::CodeGen.cast_datetime(record.body)
+      }
+      value = @cb_0.call(record, context, scope)
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
+      end
+      result
+    end
+  end
 end
 
 class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
@@ -121,13 +175,21 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -146,13 +208,22 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
           result["author"] = if value.nil?
             nil
           else
-            @child_0._to_hash(value, context, scope, filters.child(:author, ScopeThreadingAuthorSerializer_Hash::FIELD_INDEX))
+            child_filter = filters.child(:author, ScopeThreadingAuthorSerializer_Hash::FIELD_INDEX)
+            if child_filter.equal?(Panko::CodeGen::Filter::None)
+              @child_0._to_hash_unfiltered(value, context, scope)
+            else
+              @child_0._to_hash(value, context, scope, child_filter)
+            end
           end
         end
       end
       unless filters.drops?(4)
         child_filter = filters.child(:comments, ScopeThreadingCommentSerializer_Hash::FIELD_INDEX)
-        result["comments"] = record["comments"].map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        if child_filter.equal?(Panko::CodeGen::Filter::None)
+          result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+        else
+          result["comments"] = record["comments"].map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        end
       end
       unless filters.drops?(1)
         value = @cb_0.call(record, context)
@@ -178,13 +249,22 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
           result["author"] = if value.nil?
             nil
           else
-            @child_0._to_hash(value, context, scope, filters.child(:author, ScopeThreadingAuthorSerializer_Hash::FIELD_INDEX))
+            child_filter = filters.child(:author, ScopeThreadingAuthorSerializer_Hash::FIELD_INDEX)
+            if child_filter.equal?(Panko::CodeGen::Filter::None)
+              @child_0._to_hash_unfiltered(value, context, scope)
+            else
+              @child_0._to_hash(value, context, scope, child_filter)
+            end
           end
         end
       end
       unless filters.drops?(4)
         child_filter = filters.child(:comments, ScopeThreadingCommentSerializer_Hash::FIELD_INDEX)
-        result["comments"] = record.comments.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        if child_filter.equal?(Panko::CodeGen::Filter::None)
+          result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+        else
+          result["comments"] = record.comments.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        end
       end
       unless filters.drops?(1)
         value = @cb_0.call(record, context)
@@ -197,6 +277,54 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
         unless value.equal?(Panko::CodeGen::SKIP)
           result["viewer_label"] = Panko::CodeGen.cast_datetime(value)
         end
+      end
+      result
+    end
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    if record.is_a?(Hash)
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record["id"])
+      }
+      if @cb_if_0.call(record, context, scope)
+        value = record["author"]
+        result["author"] = if value.nil?
+          nil
+        else
+          @child_0._to_hash_unfiltered(value, context, scope)
+        end
+      end
+      result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      value = @cb_0.call(record, context)
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["legacy_label"] = Panko::CodeGen.cast_datetime(value)
+      end
+      value = @cb_1.call(record, context, scope)
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["viewer_label"] = Panko::CodeGen.cast_datetime(value)
+      end
+      result
+    else
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record.id)
+      }
+      if @cb_if_0.call(record, context, scope)
+        value = record.author
+        result["author"] = if value.nil?
+          nil
+        else
+          @child_0._to_hash_unfiltered(value, context, scope)
+        end
+      end
+      result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      value = @cb_0.call(record, context)
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["legacy_label"] = Panko::CodeGen.cast_datetime(value)
+      end
+      value = @cb_1.call(record, context, scope)
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["viewer_label"] = Panko::CodeGen.cast_datetime(value)
       end
       result
     end

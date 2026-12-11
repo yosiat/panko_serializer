@@ -43,13 +43,14 @@ module Panko::CodeGen
           "def serialize_one(record, context: nil, scope: nil, filters: nil)"
         builder.line signature
         builder.indent do
-          builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
           if config.supports_root_key
             builder.line "validate_root_key!(root_key)"
-            builder.line "result = #{GeneratedNames.to_hash}(record, context, scope, filters)"
+            emit_serialize_branch(builder, "#{GeneratedNames.to_hash_unfiltered}(record, context, scope)",
+              "#{GeneratedNames.to_hash}(record, context, scope, filters)", assign_result: true)
             builder.line "root_key ? {root_key => result} : result"
           else
-            builder.line "#{GeneratedNames.to_hash}(record, context, scope, filters)"
+            emit_serialize_branch(builder, "#{GeneratedNames.to_hash_unfiltered}(record, context, scope)",
+              "#{GeneratedNames.to_hash}(record, context, scope, filters)", assign_result: false)
           end
         end
         builder.line "end"
@@ -61,13 +62,18 @@ module Panko::CodeGen
           "def serialize_many(records, context: nil, scope: nil, filters: nil)"
         builder.line signature
         builder.indent do
-          builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
           if config.supports_root_key
             builder.line "validate_root_key!(root_key)"
-            builder.line "result = records.map { |r| #{GeneratedNames.to_hash}(r, context, scope, filters) }"
+            emit_serialize_branch(builder,
+              "records.map { |r| #{GeneratedNames.to_hash_unfiltered}(r, context, scope) }",
+              "records.map { |r| #{GeneratedNames.to_hash}(r, context, scope, filters) }",
+              assign_result: true)
             builder.line "root_key ? {root_key => result} : result"
           else
-            builder.line "records.map { |r| #{GeneratedNames.to_hash}(r, context, scope, filters) }"
+            emit_serialize_branch(builder,
+              "records.map { |r| #{GeneratedNames.to_hash_unfiltered}(r, context, scope) }",
+              "records.map { |r| #{GeneratedNames.to_hash}(r, context, scope, filters) }",
+              assign_result: false)
           end
         end
         builder.line "end"
@@ -114,39 +120,133 @@ module Panko::CodeGen
 
       def method_attribute(method_attribute, position, config, index, builder)
         builder.line "unless filters.drops?(#{index})"
-        builder.indent do
-          builder.line "value = #{method_attribute_call_expression(method_attribute, position)}"
-          builder.line "unless value.equal?(Panko::CodeGen::SKIP)"
-          builder.indent do
-            builder.line "result[#{key_literal(method_attribute.name, config)}] = Panko::CodeGen.cast_datetime(value)"
-          end
-          builder.line "end"
-        end
+        builder.indent { emit_method_attribute_body(method_attribute, position, config, builder) }
         builder.line "end"
       end
 
       def association(association, position, source_read_expr, config, index, builder)
-        key_lit = key_literal(association.name, config)
         builder.line "unless filters.drops?(#{index})"
+        builder.indent { emit_association_body(association, position, source_read_expr, config, builder, filtered: true) }
+        builder.line "end"
+      end
+
+      def emit_unfiltered_fields(descriptor, config, builder, read_expr:, ar_model: nil)
+        indexed_assocs = descriptor.associations.each_with_index.to_a
+        # Stop at the first non-qualifying association so Ruby Hash key insertion order
+        # stays identical to FieldWalk when trailing fields are added after the literal.
+        prefix_assocs = indexed_assocs.take_while { |assoc, _| unconditional_association?(assoc, config) }
+        trailing_assocs = indexed_assocs.drop(prefix_assocs.size)
+        has_trailing = !trailing_assocs.empty? || !descriptor.method_attributes.empty?
+
+        prefix_entries = build_prefix_entries(descriptor, prefix_assocs, config, read_expr, ar_model)
+        emit_prefix_hash(prefix_entries, has_trailing, builder)
+        return unless has_trailing
+
+        trailing_assocs.each do |assoc, position|
+          emit_association_body(assoc, position, read_expr.call(assoc.source), config, builder, filtered: false)
+        end
+        descriptor.method_attributes.each_with_index do |method_attribute, position|
+          emit_method_attribute_body(method_attribute, position, config, builder)
+        end
+        builder.line "result"
+      end
+
+      private
+
+      def emit_serialize_branch(builder, unfiltered_expr, filtered_expr, assign_result:)
+        prefix = assign_result ? "result = " : ""
+        builder.line "#{prefix}if filters.nil? || filters.empty?"
+        builder.indent { builder.line unfiltered_expr }
+        builder.line "else"
         builder.indent do
-          with_if_guard(association, position, builder) do
-            case association.kind
-            when :has_one
-              builder.line "value = #{source_read_expr}"
-              if config.null_for_missing_has_one
-                has_one_default(association, position, key_lit, builder)
-              else
-                has_one_omit(association, position, key_lit, builder)
-              end
-            when :has_many
-              has_many(association, position, source_read_expr, key_lit, builder)
-            end
-          end
+          builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
+          builder.line filtered_expr
         end
         builder.line "end"
       end
 
-      private
+      # A has_one only belongs in the literal when nil still writes its key; under
+      # null_for_missing_has_one: false, a nil association must omit the key.
+      def unconditional_association?(association, config)
+        association.if.nil? && association.variants.empty? &&
+          (association.kind == :has_many || config.null_for_missing_has_one)
+      end
+
+      def build_prefix_entries(descriptor, prefix_assocs, config, read_expr, ar_model)
+        entries = descriptor.attributes.map do |attribute|
+          prefix_attribute_entry(attribute, config, read_expr, ar_model)
+        end
+        prefix_assocs.each do |assoc, position|
+          entries << prefix_association_entry(assoc, position, read_expr.call(assoc.source), config)
+        end
+        entries
+      end
+
+      def prefix_attribute_entry(attribute, config, read_expr, ar_model)
+        key_lit = key_literal(attribute.name, config)
+        if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
+          source_lit = GeneratedNames.string_literal(attribute.source)
+          return "#{key_lit} => (Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
+            "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})))"
+        end
+        expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
+        cast = !ar_model || !RecordAccess::Specialized.plain_column_attribute?(attribute, ar_model)
+        value_expr = cast ? "Panko::CodeGen.cast_datetime(#{expr})" : expr
+        "#{key_lit} => #{value_expr}"
+      end
+
+      def prefix_association_entry(association, position, source_read_expr, config)
+        key_lit = key_literal(association.name, config)
+        ivar = GeneratedNames.serializer_ivar(position)
+        case association.kind
+        when :has_one
+          "#{key_lit} => ((value = #{source_read_expr}).nil? ? nil : #{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope))"
+        when :has_many
+          "#{key_lit} => #{source_read_expr}.map { |element| #{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope) }"
+        end
+      end
+
+      def emit_prefix_hash(entries, has_trailing, builder)
+        opener = has_trailing ? "result = {" : "{"
+        if entries.empty?
+          builder.line "#{opener}}"
+          return
+        end
+        builder.line opener
+        builder.indent do
+          last_index = entries.size - 1
+          entries.each_with_index do |entry, idx|
+            builder.line((idx < last_index) ? "#{entry}," : entry)
+          end
+        end
+        builder.line "}"
+      end
+
+      def emit_method_attribute_body(method_attribute, position, config, builder)
+        builder.line "value = #{method_attribute_call_expression(method_attribute, position)}"
+        builder.line "unless value.equal?(Panko::CodeGen::SKIP)"
+        builder.indent do
+          builder.line "result[#{key_literal(method_attribute.name, config)}] = Panko::CodeGen.cast_datetime(value)"
+        end
+        builder.line "end"
+      end
+
+      def emit_association_body(association, position, source_read_expr, config, builder, filtered:)
+        key_lit = key_literal(association.name, config)
+        with_if_guard(association, position, builder) do
+          case association.kind
+          when :has_one
+            builder.line "value = #{source_read_expr}"
+            if config.null_for_missing_has_one
+              has_one_default(association, position, key_lit, builder, filtered: filtered)
+            else
+              has_one_omit(association, position, key_lit, builder, filtered: filtered)
+            end
+          when :has_many
+            has_many(association, position, source_read_expr, key_lit, builder, filtered: filtered)
+          end
+        end
+      end
 
       def key_literal(name, config)
         case config.hash_output_key_type
@@ -155,29 +255,35 @@ module Panko::CodeGen
         end
       end
 
-      def has_one_default(association, position, key_lit, builder)
+      def has_one_default(association, position, key_lit, builder, filtered:)
         builder.line "result[#{key_lit}] = if value.nil?"
         builder.indent { builder.line "nil" }
         builder.line "else"
         builder.indent do
-          child_write(association, position, "value", builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash}(value, context, scope, #{child_filter_expr(association)})"
+          if filtered
+            emit_filtered_child_branch(association, position, "value", builder)
+          else
+            child_write(association, position, "value", builder) do |ivar|
+              "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope)"
+            end
           end
         end
         builder.line "end"
       end
 
-      def has_one_omit(association, position, key_lit, builder)
+      def has_one_omit(association, position, key_lit, builder, filtered:)
         builder.line "unless value.nil?"
         builder.indent do
-          if association.variants.empty?
+          if filtered
+            emit_filtered_child_branch(association, position, "value", builder, assign_to: "result[#{key_lit}] = ")
+          elsif association.variants.empty?
             builder.line "result[#{key_lit}] = #{GeneratedNames.serializer_ivar(position)}." \
-              "#{GeneratedNames.to_hash}(value, context, scope, #{child_filter_expr(association)})"
+              "#{GeneratedNames.to_hash_unfiltered}(value, context, scope)"
           else
             builder.line "result[#{key_lit}] = begin"
             builder.indent do
               child_write(association, position, "value", builder) do |ivar|
-                "#{ivar}.#{GeneratedNames.to_hash}(value, context, scope, #{child_filter_expr(association)})"
+                "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope)"
               end
             end
             builder.line "end"
@@ -186,21 +292,56 @@ module Panko::CodeGen
         builder.line "end"
       end
 
-      # +child_filter+ is looked up once per record, not once per element.
-      def has_many(association, position, source_read_expr, key_lit, builder)
+      def emit_filtered_child_branch(association, position, record_expr, builder, assign_to: nil)
         builder.line "child_filter = #{child_filter_expr(association)}"
+        builder.line "#{assign_to}if child_filter.equal?(Panko::CodeGen::Filter::None)"
+        builder.indent do
+          child_write(association, position, record_expr, builder) do |ivar|
+            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(#{record_expr}, context, scope)"
+          end
+        end
+        builder.line "else"
+        builder.indent do
+          child_write(association, position, record_expr, builder) do |ivar|
+            "#{ivar}.#{GeneratedNames.to_hash}(#{record_expr}, context, scope, child_filter)"
+          end
+        end
+        builder.line "end"
+      end
+
+      # +child_filter+ is looked up once per record, not once per element.
+      def has_many(association, position, source_read_expr, key_lit, builder, filtered:)
+        unless filtered
+          has_many_assign(association, position, source_read_expr, key_lit, builder) do |ivar|
+            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope)"
+          end
+          return
+        end
+
+        builder.line "child_filter = #{child_filter_expr(association)}"
+        builder.line "if child_filter.equal?(Panko::CodeGen::Filter::None)"
+        builder.indent do
+          has_many_assign(association, position, source_read_expr, key_lit, builder) do |ivar|
+            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope)"
+          end
+        end
+        builder.line "else"
+        builder.indent do
+          has_many_assign(association, position, source_read_expr, key_lit, builder) do |ivar|
+            "#{ivar}.#{GeneratedNames.to_hash}(element, context, scope, child_filter)"
+          end
+        end
+        builder.line "end"
+      end
+
+      def has_many_assign(association, position, source_read_expr, key_lit, builder, &call_for)
         if association.variants.empty?
-          builder.line(
-            "result[#{key_lit}] = #{source_read_expr}.map { |element| " \
-              "#{GeneratedNames.serializer_ivar(position)}.#{GeneratedNames.to_hash}(element, context, scope, child_filter) }"
-          )
+          builder.line "result[#{key_lit}] = #{source_read_expr}.map { |element| #{call_for.call(GeneratedNames.serializer_ivar(position))} }"
           return
         end
         builder.line "result[#{key_lit}] = #{source_read_expr}.map do |element|"
         builder.indent do
-          child_write(association, position, "element", builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash}(element, context, scope, child_filter)"
-          end
+          child_write(association, position, "element", builder, &call_for)
         end
         builder.line "end"
       end

@@ -11,58 +11,91 @@ module Panko::CodeGen
         FUSED_DISPATCH_MAX_FIELDS = 64
 
         def self.emit(descriptor, config, field_index, builder, sink, method_name: sink.entry_name)
-          return emit_split(descriptor, config, field_index, builder, sink, method_name: method_name) if split_dispatch?(descriptor)
+          if split_dispatch?(descriptor)
+            emit_split(descriptor, config, field_index, builder, sink, method_name: method_name)
+          else
+            emit_fused(descriptor, config, field_index, builder, sink, method_name: method_name)
+          end
+          # Guarded specialized classes emit a generic twin via method_name == _generic_to_hash;
+          # that fallback handles Filter::None directly instead of duplicating an unfiltered twin.
+          return unless sink.output == :hash && method_name == sink.entry_name
+          builder.blank
+          emit_unfiltered(descriptor, config, builder, sink)
+        end
 
+        def self.emit_fused(descriptor, config, field_index, builder, sink, method_name:)
           builder.line "def #{method_name}(#{sink.entry_params})"
           builder.indent do
             emit_parent_class_ivar_writes(descriptor, builder)
-            builder.line "if record.is_a?(Hash)"
-            builder.indent do
-              FieldWalk.emit_fields(
-                descriptor, config, field_index, builder, sink,
-                read_expr: ->(source) { hash_read_expr(source, config) }
-              )
+            emit_dispatch_branches(config, builder) do |read_expr|
+              FieldWalk.emit_fields(descriptor, config, field_index, builder, sink, read_expr: read_expr)
             end
-            builder.line "else"
-            builder.indent do
-              FieldWalk.emit_fields(
-                descriptor, config, field_index, builder, sink,
-                read_expr: ->(source) { GeneratedNames.method_call("record", source) }
-              )
-            end
-            builder.line "end"
           end
           builder.line "end"
         end
 
-        def self.emit_split(descriptor, config, field_index, builder, sink, method_name: sink.entry_name)
-          builder.line "def #{method_name}(#{sink.entry_params})"
+        def self.emit_split(descriptor, config, field_index, builder, sink, method_name:)
+          emit_split_body(
+            descriptor, config, builder,
+            method_name: method_name,
+            params: sink.entry_params,
+            hash_helper: sink.split_hash_helper,
+            object_helper: sink.split_object_helper
+          ) do |read_expr|
+            FieldWalk.emit_fields(descriptor, config, field_index, builder, sink, read_expr: read_expr)
+          end
+        end
+
+        def self.emit_unfiltered(descriptor, config, builder, sink)
+          params = "record, context, scope"
+          if split_dispatch?(descriptor)
+            emit_split_body(
+              descriptor, config, builder,
+              method_name: GeneratedNames.to_hash_unfiltered,
+              params: params,
+              hash_helper: GeneratedNames.to_hash_unfiltered_hash,
+              object_helper: GeneratedNames.to_hash_unfiltered_object
+            ) do |read_expr|
+              sink.emit_unfiltered_fields(descriptor, config, builder, read_expr: read_expr)
+            end
+          else
+            builder.line "def #{GeneratedNames.to_hash_unfiltered}(#{params})"
+            builder.indent do
+              emit_parent_class_ivar_writes(descriptor, builder)
+              emit_dispatch_branches(config, builder) do |read_expr|
+                sink.emit_unfiltered_fields(descriptor, config, builder, read_expr: read_expr)
+              end
+            end
+            builder.line "end"
+          end
+        end
+
+        def self.emit_split_body(descriptor, config, builder, method_name:, params:, hash_helper:, object_helper:, &emit_body)
+          builder.line "def #{method_name}(#{params})"
           builder.indent do
             emit_parent_class_ivar_writes(descriptor, builder)
             builder.line "if record.is_a?(Hash)"
-            builder.indent { builder.line "#{sink.split_hash_helper}(#{sink.entry_params})" }
+            builder.indent { builder.line "#{hash_helper}(#{params})" }
             builder.line "else"
-            builder.indent { builder.line "#{sink.split_object_helper}(#{sink.entry_params})" }
+            builder.indent { builder.line "#{object_helper}(#{params})" }
             builder.line "end"
           end
           builder.line "end"
           builder.blank
-          builder.line "def #{sink.split_hash_helper}(#{sink.entry_params})"
-          builder.indent do
-            FieldWalk.emit_fields(
-              descriptor, config, field_index, builder, sink,
-              read_expr: ->(source) { hash_read_expr(source, config) }
-            )
-          end
+          builder.line "def #{hash_helper}(#{params})"
+          builder.indent { emit_body.call(->(source) { hash_read_expr(source, config) }) }
           builder.line "end"
           builder.blank
-          builder.line "def #{sink.split_object_helper}(#{sink.entry_params})"
-          builder.indent do
-            FieldWalk.emit_fields(
-              descriptor, config, field_index, builder, sink,
-              read_expr: ->(source) { GeneratedNames.method_call("record", source) }
-            )
-          end
+          builder.line "def #{object_helper}(#{params})"
+          builder.indent { emit_body.call(->(source) { GeneratedNames.method_call("record", source) }) }
+          builder.line "end"
+        end
+
+        def self.emit_dispatch_branches(config, builder)
+          builder.line "if record.is_a?(Hash)"
+          builder.indent { yield ->(source) { hash_read_expr(source, config) } }
+          builder.line "else"
+          builder.indent { yield ->(source) { GeneratedNames.method_call("record", source) } }
           builder.line "end"
         end
 

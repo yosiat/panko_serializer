@@ -108,13 +108,21 @@ No config knob for this: empty arrays are natural JSON.
 
 ```ruby
 def serialize_one(record, context: nil, scope: nil, filters: nil)
-  filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-  _to_hash(record, context, scope, filters)
+  if filters.nil? || filters.empty?
+    _to_hash_unfiltered(record, context, scope)
+  else
+    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+    _to_hash(record, context, scope, filters)
+  end
 end
 
 def serialize_many(records, context: nil, scope: nil, filters: nil)
-  filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-  records.map { |r| _to_hash(r, context, scope, filters) }
+  if filters.nil? || filters.empty?
+    records.map { |r| _to_hash_unfiltered(r, context, scope) }
+  else
+    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+    records.map { |r| _to_hash(r, context, scope, filters) }
+  end
 end
 
 def _to_hash(record, context, scope, filters)
@@ -122,7 +130,40 @@ def _to_hash(record, context, scope, filters)
   # ... emitted attribute / method_attribute / association writes into result ...
   result
 end
+
+def _to_hash_unfiltered(record, context, scope)
+  # When all fields are unconditional (attributes + leading unconditional associations),
+  # emits a direct Hash literal:
+  {
+    "id" => Panko::CodeGen.cast_datetime(record.id),
+    "title" => Panko::CodeGen.cast_datetime(record.title)
+  }
+end
 ```
+
+### Unfiltered Hash literal fast path
+
+- When `filters` is `nil` or empty, `serialize_one` / `serialize_many` dispatch to
+  `_to_hash_unfiltered(record, context, scope)`, bypassing `Filter.wrap` and every
+  `filters.drops?(N)` check.
+- Fields are partitioned in `FieldWalk` order (`attributes` → `associations` →
+  `method_attributes`) to preserve exact Ruby Hash key insertion order:
+  - The **literal prefix** holds all `attributes` plus contiguous leading `associations`
+    that always write their key (`if:` is nil, `variants` is empty, and either
+    `kind == :has_many` or `Config#null_for_missing_has_one: true`).
+  - Any remaining associations (starting at the first conditional/variant/omittable-nil
+    association) and all `method_attributes` (which may return `SKIP`) are emitted as
+    imperative `result[k] = ...` writes after `result = { ... }` (or `result = {}` if
+    the literal prefix is empty).
+  - An all-unconditional descriptor emits a single `{ ... }` expression (or `{}` when
+    empty), letting Ruby size the Hash once at allocation without incremental table
+    growth or `result[k] = ...` writes.
+- In the filtered `_to_hash` path, associations check whether `child_filter.equal?(Panko::CodeGen::Filter::None)`
+  and dispatch unfiltered child subtrees directly to `_to_hash_unfiltered`.
+- On **Generic** descriptors above `FUSED_DISPATCH_MAX_FIELDS`, `_to_hash_unfiltered`
+  splits into `_to_hash_unfiltered_hash` and `_to_hash_unfiltered_object`, matching `_to_hash`.
+- On **Specialized** descriptors with `Config#guarded_model: true`, a non-matching
+  record falls back to `_generic_to_hash(record, context, scope, Panko::CodeGen::Filter::None)`.
 
 ### Key format
 

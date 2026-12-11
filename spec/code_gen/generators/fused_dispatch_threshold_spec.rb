@@ -31,6 +31,10 @@ RSpec.describe "Generic fused-dispatch threshold" do
 
         expect(source).not_to include("def #{helper_prefix}_object")
         expect(source).not_to include("def #{helper_prefix}_hash")
+        if mode == :hash
+          expect(source).not_to include("def _to_hash_unfiltered_object")
+          expect(source).not_to include("def _to_hash_unfiltered_hash")
+        end
       end
 
       it "emits the dispatcher + per-shape helpers over the threshold" do
@@ -39,6 +43,11 @@ RSpec.describe "Generic fused-dispatch threshold" do
         expect(source).to include("def #{helper_prefix}_object(record,")
         expect(source).to include("def #{helper_prefix}_hash(record,")
         expect(source).to include("#{helper_prefix}_object(record,")
+        if mode == :hash
+          expect(source).to include("def _to_hash_unfiltered_object(record, context, scope)")
+          expect(source).to include("def _to_hash_unfiltered_hash(record, context, scope)")
+          expect(source).to include("_to_hash_unfiltered_object(record, context, scope)")
+        end
       end
 
       it "serializes every field through the split shape" do

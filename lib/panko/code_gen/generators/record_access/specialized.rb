@@ -18,9 +18,31 @@ module Panko::CodeGen
             )
           end
           builder.line "end"
+          if sink.output == :hash
+            builder.blank
+            emit_unfiltered(descriptor, config, ar_model, builder, sink)
+          end
           emit_generic_twin(config, builder) do
             Generic.emit(descriptor, config, field_index, builder, sink, method_name: sink.generic_entry_name)
           end
+        end
+
+        def self.emit_unfiltered(descriptor, config, ar_model, builder, sink)
+          builder.line "def #{GeneratedNames.to_hash_unfiltered}(record, context, scope)"
+          builder.indent do
+            emit_model_guard(
+              descriptor, config,
+              "#{sink.generic_entry_name}(record, context, scope, Panko::CodeGen::Filter::None)",
+              builder
+            )
+            Generic.emit_parent_class_ivar_writes(descriptor, builder)
+            sink.emit_unfiltered_fields(
+              descriptor, config, builder,
+              read_expr: ->(source) { GeneratedNames.method_call("record", source) },
+              ar_model: ar_model
+            )
+          end
+          builder.line "end"
         end
 
         # Under auto-specialization nothing promises every record has the Model's class, so a record of
