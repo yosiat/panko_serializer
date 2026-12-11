@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# Defines JSON::ParserError, named in valid_json?'s rescue clause.
+require "json"
 require "oj"
 
 module Panko
@@ -49,6 +51,43 @@ module Panko::CodeGen
 
   # Passed positionally: a +mode: :strict+ keyword would allocate a Hash per record.
   JSON_STRICT_PARSE_OPTS = {mode: :strict}.freeze
+
+  def self.strict_parse?(raw)
+    Oj.sc_parse(JSON_NOOP_PARSER, raw, JSON_STRICT_PARSE_OPTS)
+    true
+  rescue Oj::ParseError, EncodingError, JSON::ParserError
+    false
+  end
+
+  if defined?(Oj::Parser) && Gem::Version.new(Oj::VERSION) >= Gem::Version.new("3.17.8")
+    JSON_VALIDATOR = Oj::Parser.new(:validate).tap { |p| p.just_one = true }
+
+    # +Oj::Parser#parse+ freezes any unfrozen String it is given. +from_user+ is true when the
+    # caller assigned +raw+, so it is parsed through a copy; database bytes are AR's own.
+    def self.valid_json?(raw, from_user = false)
+      return false unless raw.is_a?(String)
+      # Reject empty, whitespace-only (which Oj::Parser(:validate) accepts and push_json would
+      # emit as invalid JSON), and leading whitespace (which just_one = true rejects).
+      first_byte = raw.getbyte(0)
+      return false if first_byte.nil? || first_byte <= 32
+
+      JSON_VALIDATOR.parse((from_user && !raw.frozen?) ? raw.dup : raw)
+      true
+    # Oj::Parser raises EncodingError by default, or JSON::ParserError when Oj mimics JSON.
+    # Its nesting stack holds 1024 levels; +Oj.sc_parse+ has no limit, so a deeper
+    # document is checked there instead of falling back to +null+.
+    rescue EncodingError, JSON::ParserError => e
+      e.message.start_with?("too deeply nested") && strict_parse?(raw)
+    end
+  else
+    def self.valid_json?(raw, _from_user = false)
+      return false unless raw.is_a?(String)
+      first_byte = raw.getbyte(0)
+      return false if first_byte.nil? || first_byte <= 32
+
+      strict_parse?(raw)
+    end
+  end
 
   # Stored JSON text whose typed value is +nil+. With +omit_nil_attributes+ the raw
   # column path skips it, as the typed read of the same column would.

@@ -10,10 +10,10 @@ describe "Instance variables set by method attributes" do
   let(:first_post) { post_class.new(1) }
   let(:second_post) { post_class.new(2) }
 
-  def serialize_all_ways(serializer_class, record, **options)
+  def serialize_all_ways(serializer_class, record, **)
     [
-      serializer_class.new(**options).serialize(record),
-      Oj.load(serializer_class.new(**options).serialize_to_json(record))
+      serializer_class.new(**).serialize(record),
+      Oj.load(serializer_class.new(**).serialize_to_json(record))
     ]
   end
 

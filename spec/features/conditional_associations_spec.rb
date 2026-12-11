@@ -27,10 +27,10 @@ describe "Conditional associations" do
   let(:foo) { Foo.create(name: "child") }
   let(:holder) { FoosHolder.create(name: "parent", foo: foo, foos: [Foo.create(name: "a")]).reload }
 
-  def both_modes(serializer, record, **options)
+  def both_modes(serializer, record, **)
     [
-      serializer.new(**options).serialize(record),
-      Oj.load(serializer.new(**options).serialize_to_json(record))
+      serializer.new(**).serialize(record),
+      Oj.load(serializer.new(**).serialize_to_json(record))
     ]
   end
 

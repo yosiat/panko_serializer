@@ -3,8 +3,8 @@
 require "spec_helper"
 
 describe "Output names that are not Ruby identifiers" do
-  def define_serializer(name, &block)
-    stub_const(name, Class.new(Panko::Serializer, &block))
+  def define_serializer(name, &)
+    stub_const(name, Class.new(Panko::Serializer, &))
   end
 
   let(:digit_name) { :"2faEnabled" }

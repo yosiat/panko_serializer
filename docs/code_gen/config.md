@@ -87,10 +87,18 @@ path** in **JSON Output Mode**. Read at **Compile** time; each **Generated Class
 exactly one shape.
 
 - `:wire_format` (default): reads the raw stored bytes via
-  `read_attribute_before_type_cast`, validates well-formedness via `Oj.sc_parse(mode: :strict)`
-  with a no-op handler, pushes them verbatim through `Oj::StringWriter#push_json`. Matches
-  Panko 0.8.5 byte-for-byte. Does **not** HTML-escape `<` / `>` / `&` or U+2028 /
-  U+2029, deferring HTML safety to the consumer's HTML layer.
+  `read_attribute_before_type_cast`, validates well-formedness via
+  `Panko::CodeGen.valid_json?` (`Oj::Parser.new(:validate)` with `just_one = true` on
+  Oj >= 3.17.8; on older Oj, falls back to `Oj.sc_parse(mode: :strict)`, which rejects
+  empty/whitespace-only/leading-whitespace strings but accepts `NaN`/`Infinity`,
+  back-to-back documents, and invalid UTF-8 inside strings), and
+  pushes them verbatim through `Oj::StringWriter#push_json`. Matches Panko 0.8.5
+  byte-for-byte. Does **not** HTML-escape `<` / `>` / `&` or U+2028 / U+2029, deferring
+  HTML safety to the consumer's HTML layer. `Oj::Parser#parse` freezes the String it is
+  given: raw bytes read from the database are frozen in place, while a String the caller
+  assigned to the attribute is validated through a copy and stays mutable.
+  `Oj::Parser`'s nesting stack holds 1024 levels, so a document nested deeper is checked
+  with `Oj.sc_parse` instead.
 - `:html_safe`: routes through `Hash#as_json` and Oj `:rails` mode. HTML-escapes `<` /
   `>` / `&` and U+2028 / U+2029 the way `ActiveSupport::JSON.encode` does. Slower than
   `:wire_format` and allocates more, because the column is parsed and re-encoded.

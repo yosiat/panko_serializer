@@ -46,8 +46,8 @@ describe "Children reached through a plain method, specialized from the child se
     Panko::Config.auto_specialization.enabled = original_enabled
   end
 
-  def define_serializer(name, parent = Panko::Serializer, &block)
-    stub_const(name, Class.new(parent, &block))
+  def define_serializer(name, parent = Panko::Serializer, &)
+    stub_const(name, Class.new(parent, &))
   end
 
   def store_meta(record, text)
