@@ -237,8 +237,8 @@ module Panko::CodeGen
         builder.line "writer.pop"
       end
 
-      # Raw column bytes are pushed only after a strict parse accepts them; anything else
-      # (non-String, empty, malformed) falls back to the typed read.
+      # Raw column bytes are pushed only after strict validation accepts them; anything else
+      # (non-String, empty/whitespace, malformed) falls back to the typed read.
       def json_column_attribute(attribute, config, index, builder)
         if config.json_column_emit == :html_safe
           attribute(attribute, "record._read_attribute(#{GeneratedNames.string_literal(attribute.source)})", config, index, builder)
@@ -249,16 +249,7 @@ module Panko::CodeGen
         builder.line "unless filters.drops?(#{index})"
         builder.indent do
           builder.line %(raw = record.read_attribute_before_type_cast(#{source_lit}))
-          builder.line "if raw.is_a?(String) && !raw.empty? && (begin"
-          builder.indent do
-            builder.line "Oj.sc_parse(Panko::CodeGen::JSON_NOOP_PARSER, raw, Panko::CodeGen::JSON_STRICT_PARSE_OPTS)"
-            builder.line "true"
-          end
-          builder.line "rescue Oj::ParseError, EncodingError"
-          builder.indent do
-            builder.line "false"
-          end
-          builder.line "end)"
+          builder.line "if Panko::CodeGen.valid_json?(raw)"
           builder.indent do
             if config.omit_nil_attributes
               builder.line "writer.push_json(raw, #{key_lit}) unless Panko::CodeGen::JSON_NULL_TEXT.match?(raw)"

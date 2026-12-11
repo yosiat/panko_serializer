@@ -25,15 +25,16 @@ RSpec.describe "Specialized JSON-column emit path" do
   end
 
   describe "generated source - :wire_format" do
-    it "contains push_json and Oj.sc_parse with the frozen strict-parse opts" do
+    it "contains push_json and Panko::CodeGen.valid_json?" do
       source = Panko::CodeGen::Generator.emit(
         descriptor,
         output: :json,
         config: Panko::CodeGen::Config.new(json_column_emit: :wire_format)
       )
       expect(source).to include('writer.push_json(raw, "metadata")')
-      expect(source).to include("Oj.sc_parse(Panko::CodeGen::JSON_NOOP_PARSER, raw, Panko::CodeGen::JSON_STRICT_PARSE_OPTS)")
-      expect(source).to include("rescue Oj::ParseError, EncodingError")
+      expect(source).to include("if Panko::CodeGen.valid_json?(raw)")
+      expect(source).not_to include("Oj.sc_parse")
+      expect(source).not_to include("JSON_NOOP_PARSER")
     end
   end
 
@@ -46,7 +47,7 @@ RSpec.describe "Specialized JSON-column emit path" do
       )
       expect(source).to include('writer.push_value(record._read_attribute("metadata"), "metadata")')
       expect(source).not_to include("push_json")
-      expect(source).not_to include("Oj.sc_parse")
+      expect(source).not_to include("valid_json?")
     end
   end
 
@@ -113,7 +114,7 @@ RSpec.describe "Specialized JSON-column emit path" do
   end
 
   describe "malformed JSON in DB" do
-    # AR reads malformed JSON as +nil+; +Oj.sc_parse+ rejects the raw bytes, so the
+    # AR reads malformed JSON as +nil+; +Panko::CodeGen.valid_json?+ rejects the raw bytes, so the
     # fallback +push_value(_read_attribute(...))+ writes +null+.
     it ":wire_format falls through and emits null" do
       PlainPost.create!(id: 1, metadata: {"ok" => true})
@@ -124,6 +125,104 @@ RSpec.describe "Specialized JSON-column emit path" do
 
       output = compile_for(:wire_format).serialize_one(record)
       expect(output).to eq('{"id":1,"metadata":null}')
+    end
+  end
+
+  describe "Panko::CodeGen.valid_json?" do
+    it "accepts valid JSON values" do
+      %w[{"a":1} [1,2] "str" 0 -1.5 true false null].each do |raw|
+        expect(Panko::CodeGen.valid_json?(raw)).to be(true), "expected #{raw.inspect} to be valid"
+      end
+    end
+
+    it "rejects non-String values and nil" do
+      [nil, 123, {"a" => 1}, []].each do |raw|
+        expect(Panko::CodeGen.valid_json?(raw)).to be(false), "expected #{raw.inspect} to be rejected"
+      end
+    end
+
+    it "rejects empty and whitespace-only strings" do
+      ["", " ", "   ", "\n\t", "\r\n"].each do |raw|
+        expect(Panko::CodeGen.valid_json?(raw)).to be(false), "expected #{raw.inspect} to be rejected"
+      end
+    end
+
+    it "rejects leading whitespace" do
+      expect(Panko::CodeGen.valid_json?('  {"a":1}')).to be(false)
+      expect(Panko::CodeGen.valid_json?("\n{\"a\":1}")).to be(false)
+    end
+
+    it "rejects trailing garbage" do
+      skip "Requires Oj::Parser(:validate) (Oj >= 3.17.8)" unless defined?(Panko::CodeGen::JSON_VALIDATOR)
+
+      expect(Panko::CodeGen.valid_json?('{"a":1}{"b":2}')).to be(false)
+      expect(Panko::CodeGen.valid_json?('{"a":1} extra')).to be(false)
+    end
+
+    it "rejects non-standard NaN and Infinity tokens" do
+      skip "Requires Oj::Parser(:validate) (Oj >= 3.17.8)" unless defined?(Panko::CodeGen::JSON_VALIDATOR)
+
+      %w[NaN Infinity -Infinity {"a":NaN}].each do |raw|
+        expect(Panko::CodeGen.valid_json?(raw)).to be(false), "expected #{raw.inspect} to be rejected"
+      end
+    end
+
+    it "rejects invalid UTF-8 bytes" do
+      expect(Panko::CodeGen.valid_json?("\xFF")).to be(false)
+      expect(Panko::CodeGen.valid_json?("\xFF".b)).to be(false)
+      if defined?(Panko::CodeGen::JSON_VALIDATOR)
+        expect(Panko::CodeGen.valid_json?("{\"a\":\"\xFF\"}")).to be(false)
+      end
+    end
+  end
+
+  describe ":wire_format edge cases" do
+    def insert_raw_metadata(id, raw_value)
+      ::ActiveRecord::Base.connection.exec_insert(
+        "INSERT INTO posts (id, metadata) VALUES (?, ?)",
+        "InsertRawMetadata",
+        [id, raw_value]
+      )
+    end
+
+    it "emits null for whitespace-only values" do
+      insert_raw_metadata(1, "   ")
+      insert_raw_metadata(2, "\n\t")
+
+      serializer = compile_for(:wire_format)
+      expect(serializer.serialize_one(PlainPost.find(1))).to eq('{"id":1,"metadata":null}')
+      expect(serializer.serialize_one(PlainPost.find(2))).to eq('{"id":2,"metadata":null}')
+    end
+
+    it "falls back to _read_attribute for leading whitespace" do
+      insert_raw_metadata(1, '  {"a":1}')
+
+      expect(compile_for(:wire_format).serialize_one(PlainPost.find(1)))
+        .to eq('{"id":1,"metadata":{"a":1}}')
+    end
+
+    it "emits null for invalid UTF-8, empty string, and NULL" do
+      insert_raw_metadata(1, "\xFF")
+      insert_raw_metadata(2, "")
+      insert_raw_metadata(3, nil)
+
+      serializer = compile_for(:wire_format)
+      (1..3).each do |id|
+        expect(serializer.serialize_one(PlainPost.find(id))).to eq("{\"id\":#{id},\"metadata\":null}")
+      end
+    end
+
+    it "emits null for trailing garbage and NaN/Infinity" do
+      skip "Requires Oj::Parser(:validate) (Oj >= 3.17.8)" unless defined?(Panko::CodeGen::JSON_VALIDATOR)
+
+      insert_raw_metadata(1, '{"a":1}{"b":2}')
+      insert_raw_metadata(2, "NaN")
+      insert_raw_metadata(3, "Infinity")
+
+      serializer = compile_for(:wire_format)
+      (1..3).each do |id|
+        expect(serializer.serialize_one(PlainPost.find(id))).to eq("{\"id\":#{id},\"metadata\":null}")
+      end
     end
   end
 
@@ -239,6 +338,23 @@ RSpec.describe "Specialized JSON-column emit path" do
       html_report = MemoryProfiler.report { html_class.serialize_many(saved) }
 
       expect(wire_report.total_allocated).to be <= html_report.total_allocated
+    end
+
+    it "allocates zero objects during validation on warm saved records" do
+      skip "Requires Oj::Parser(:validate) (Oj >= 3.17.8)" unless defined?(Panko::CodeGen::JSON_VALIDATOR)
+
+      50.times do |i|
+        PlainPost.create!(id: i + 1, metadata: {"category" => "tech", "tags" => %w[ruby json], "n" => i})
+      end
+      raws = PlainPost.order(:id).map { |r| r.read_attribute_before_type_cast("metadata") }
+
+      raws.each { |raw| Panko::CodeGen.valid_json?(raw) }
+
+      report = MemoryProfiler.report do
+        raws.each { |raw| Panko::CodeGen.valid_json?(raw) }
+      end
+
+      expect(report.total_allocated).to eq(0)
     end
   end
 end

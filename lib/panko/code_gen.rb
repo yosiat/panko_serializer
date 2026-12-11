@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# Defines JSON::ParserError, named in valid_json?'s rescue clause.
+require "json"
 require "oj"
 
 module Panko
@@ -43,12 +45,42 @@ require_relative "code_gen/writers_pool"
 # Internal code generator: turns an immutable Descriptor into a class that
 # emits JSON or a Ruby Hash.
 module Panko::CodeGen
-  # Responds to no Oj callback, so +Oj.sc_parse+ only checks the JSON is valid
-  # without building any Ruby objects.
-  JSON_NOOP_PARSER = Object.new.freeze
+  if defined?(Oj::Parser) && Gem::Version.new(Oj::VERSION) >= Gem::Version.new("3.17.8")
+    JSON_VALIDATOR = Oj::Parser.new(:validate).tap { |p| p.just_one = true }
 
-  # Passed positionally: a +mode: :strict+ keyword would allocate a Hash per record.
-  JSON_STRICT_PARSE_OPTS = {mode: :strict}.freeze
+    # +Oj::Parser#parse+ freezes unfrozen +raw+ strings in place via +rb_str_freeze+.
+    def self.valid_json?(raw)
+      return false unless raw.is_a?(String)
+      # Reject empty, whitespace-only (which Oj::Parser(:validate) accepts and push_json would
+      # emit as invalid JSON), and leading whitespace (which just_one = true rejects).
+      first_byte = raw.getbyte(0)
+      return false if first_byte.nil? || first_byte <= 32
+
+      JSON_VALIDATOR.parse(raw)
+      true
+    # Oj::Parser raises EncodingError by default, or JSON::ParserError when Oj mimics JSON.
+    rescue EncodingError, JSON::ParserError
+      false
+    end
+  else
+    # Responds to no Oj callback, so +Oj.sc_parse+ only checks the JSON is valid
+    # without building any Ruby objects.
+    JSON_NOOP_PARSER = Object.new.freeze
+
+    # Passed positionally: a +mode: :strict+ keyword would allocate a Hash per record.
+    JSON_STRICT_PARSE_OPTS = {mode: :strict}.freeze
+
+    def self.valid_json?(raw)
+      return false unless raw.is_a?(String)
+      first_byte = raw.getbyte(0)
+      return false if first_byte.nil? || first_byte <= 32
+
+      Oj.sc_parse(JSON_NOOP_PARSER, raw, JSON_STRICT_PARSE_OPTS)
+      true
+    rescue Oj::ParseError, EncodingError, JSON::ParserError
+      false
+    end
+  end
 
   # Stored JSON text whose typed value is +nil+. With +omit_nil_attributes+ the raw
   # column path skips it, as the typed read of the same column would.

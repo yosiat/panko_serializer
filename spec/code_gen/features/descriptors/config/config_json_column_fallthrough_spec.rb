@@ -19,8 +19,7 @@ RSpec.describe "JSON-column emit fallthrough - source token regression" do
       expect(source).to include('writer.push_value(record["metadata"], "metadata")')
       expect(source).to include('writer.push_value(record.metadata, "metadata")')
       expect(source).not_to include("push_json")
-      expect(source).not_to include("Oj.sc_parse")
-      expect(source).not_to include("JSON_NOOP_PARSER")
+      expect(source).not_to include("valid_json?")
       expect(source).not_to include("read_attribute_before_type_cast")
     end
   end
@@ -37,8 +36,7 @@ RSpec.describe "JSON-column emit fallthrough - source token regression" do
 
       expect(source).to include('writer.push_value(record._read_attribute("metadata"), "metadata")')
       expect(source).not_to include("push_json")
-      expect(source).not_to include("Oj.sc_parse")
-      expect(source).not_to include("JSON_NOOP_PARSER")
+      expect(source).not_to include("valid_json?")
       expect(source).not_to include("read_attribute_before_type_cast")
     end
   end
