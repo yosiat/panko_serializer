@@ -96,8 +96,8 @@ module Panko::CodeGen
       end
 
       def specialized_attribute(attribute, ar_model, config, index, builder)
-        if RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
-          datetime_column_attribute(attribute, config, index, builder)
+        if (format_method = raw_format_method(attribute, ar_model))
+          raw_column_attribute(attribute, format_method, config, index, builder)
         else
           attribute(
             attribute,
@@ -182,8 +182,8 @@ module Panko::CodeGen
       end
 
       def unfiltered_attribute(attribute, config, read_expr, ar_model, builder)
-        if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
-          return datetime_column_attribute_body(attribute, config, builder)
+        if (format_method = raw_format_method(attribute, ar_model))
+          return raw_column_attribute_body(attribute, format_method, config, builder)
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
         cast = !ar_model || !RecordAccess::Specialized.plain_column_attribute?(attribute, ar_model)
@@ -202,9 +202,9 @@ module Panko::CodeGen
 
       def prefix_attribute_entry(attribute, config, read_expr, ar_model)
         key_lit = key_literal(attribute.name, config)
-        if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
+        if (format_method = raw_format_method(attribute, ar_model))
           source_lit = GeneratedNames.string_literal(attribute.source)
-          return "#{key_lit} => (Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
+          return "#{key_lit} => (#{format_method}(record.read_attribute_before_type_cast(#{source_lit})) || " \
             "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})))"
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
@@ -364,17 +364,28 @@ module Panko::CodeGen
         builder.line "end"
       end
 
+      # The +format_raw+ that splices this column's raw database String, or nil when the
+      # column takes the typed read.
+      def raw_format_method(attribute, ar_model)
+        return nil if ar_model.nil?
+        if RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
+          "Panko::CodeGen::DateTimeFormat.format_raw"
+        elsif RecordAccess::Specialized.date_column_attribute?(attribute, ar_model)
+          "Panko::CodeGen::DateFormat.format_raw"
+        end
+      end
+
       # +format_raw+ returns nil for raw values it cannot format; the typed-read
-      # fallback then goes through +cast_datetime+ so a Time still becomes a String.
-      def datetime_column_attribute(attribute, config, index, builder)
+      # fallback then goes through +cast_datetime+ so a Time or Date still becomes a String.
+      def raw_column_attribute(attribute, format_method, config, index, builder)
         builder.line filter_check_expr(index)
-        builder.indent { datetime_column_attribute_body(attribute, config, builder) }
+        builder.indent { raw_column_attribute_body(attribute, format_method, config, builder) }
         builder.line "end"
       end
 
-      def datetime_column_attribute_body(attribute, config, builder)
+      def raw_column_attribute_body(attribute, format_method, config, builder)
         source_lit = GeneratedNames.string_literal(attribute.source)
-        builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+        builder.line "value = #{format_method}(record.read_attribute_before_type_cast(#{source_lit}))"
         if config.omit_nil_attributes
           builder.line "value = Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})) if value.nil?"
           builder.line "result[#{key_literal(attribute.name, config)}] = value unless value.nil?"

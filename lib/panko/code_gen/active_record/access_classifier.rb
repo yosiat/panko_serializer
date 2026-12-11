@@ -41,8 +41,16 @@ module Panko::CodeGen
       # "YYYY-MM-DD HH:MM:SS" shape {Panko::CodeGen::DateTimeFormat} splices.
       DATETIME_TYPES = %i[datetime timestamptz].freeze
 
+      # Reject wrapper types exposing +#subtype+ (serialized/array) or +#cast_type+ (encrypted).
       def self.datetime_typed?(model, attribute_name)
-        DATETIME_TYPES.include?(model.type_for_attribute(attribute_name.to_s).type)
+        type = model.type_for_attribute(attribute_name.to_s)
+        DATETIME_TYPES.include?(type.type) && !type.respond_to?(:subtype) && !type.respond_to?(:cast_type)
+      end
+
+      # +is_a?+ rather than +#type == :date+: wrapper types (encrypted, serialized, PG arrays)
+      # delegate +#type+ but do not inherit from +ActiveModel::Type::Date+.
+      def self.date_typed?(model, attribute_name)
+        model.type_for_attribute(attribute_name.to_s).is_a?(::ActiveModel::Type::Date)
       end
 
       # Cast values that +cast_datetime+ returns unchanged, so Hash mode may skip it.

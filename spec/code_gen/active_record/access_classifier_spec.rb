@@ -192,4 +192,114 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.plain_typed?(model, :title)).to be(false)
     end
   end
+
+  describe ".datetime_typed?" do
+    it "returns true for a datetime attribute" do
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, :datetime
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(true)
+    end
+
+    it "returns false for a date attribute" do
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, :date
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(false)
+    end
+
+    it "returns false for a wrapper type exposing #subtype" do
+      array_like = Class.new(::ActiveModel::Type::Value) do
+        def type
+          :datetime
+        end
+
+        def subtype
+          ::ActiveModel::Type::DateTime.new
+        end
+      end
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, array_like.new
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(false)
+    end
+
+    it "returns false for an ActiveRecord::Encryption::EncryptedAttributeType wrapping a datetime" do
+      encrypted_type = ::ActiveRecord::Encryption::EncryptedAttributeType.new(
+        scheme: ::ActiveRecord::Encryption::Scheme.new,
+        cast_type: ::ActiveModel::Type::DateTime.new
+      )
+      stub_model = Class.new do
+        define_singleton_method(:type_for_attribute) { |_name| encrypted_type }
+      end
+      expect(encrypted_type.type).to eq(:datetime)
+      expect(described_class.datetime_typed?(stub_model, :title)).to be(false)
+    end
+  end
+
+  describe ".date_typed?" do
+    it "returns true for a date attribute (Symbol or String)" do
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, :date
+      end
+      expect(described_class.date_typed?(model, :title)).to be(true)
+      expect(described_class.date_typed?(model, "title")).to be(true)
+    end
+
+    it "returns false for datetime, string, integer, and unknown attributes" do
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, :datetime
+      end
+      expect(described_class.date_typed?(model, :title)).to be(false)
+      expect(described_class.date_typed?(Post, :title)).to be(false)
+      expect(described_class.date_typed?(Post, :views)).to be(false)
+      expect(described_class.date_typed?(Post, :does_not_exist)).to be(false)
+    end
+
+    it "returns false for a serialize-coder column wrapping a date type" do
+      stub_serialized = ::ActiveRecord::Type::Serialized.new(
+        ::ActiveModel::Type::Date.new,
+        ::ActiveRecord::Coders::JSON
+      )
+      stub_model = Class.new do
+        define_singleton_method(:type_for_attribute) { |_name| stub_serialized }
+      end
+      expect(stub_serialized.type).to eq(:date)
+      expect(described_class.date_typed?(stub_model, :body)).to be(false)
+    end
+
+    it "returns false for a wrapper type exposing #subtype" do
+      array_like = Class.new(::ActiveModel::Type::Value) do
+        def type
+          :date
+        end
+
+        def subtype
+          ::ActiveModel::Type::Date.new
+        end
+      end
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, array_like.new
+      end
+      expect(described_class.date_typed?(model, :title)).to be(false)
+    end
+
+    it "returns false for an ActiveRecord::Encryption::EncryptedAttributeType wrapping a date" do
+      encrypted_type = ::ActiveRecord::Encryption::EncryptedAttributeType.new(
+        scheme: ::ActiveRecord::Encryption::Scheme.new,
+        cast_type: ::ActiveModel::Type::Date.new
+      )
+      stub_model = Class.new do
+        define_singleton_method(:type_for_attribute) { |_name| encrypted_type }
+      end
+      expect(encrypted_type.type).to eq(:date)
+      expect(described_class.date_typed?(stub_model, :title)).to be(false)
+    end
+  end
 end

@@ -103,6 +103,7 @@ lib/
       config.rb                                # Config Data.define + enum coercion
       errors.rb                                # error hierarchy (see errors.md)
       datetime_format.rb                       # raw DB datetime String → ISO-8601 String splicer
+      date_format.rb                           # raw DB date String validator (zero-alloc passthrough)
 
       # === Semantic validation (one rule per file, one orchestrator) ===
       validators/

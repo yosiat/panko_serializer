@@ -3,6 +3,9 @@
 module Panko::CodeGen
   module Generators
     class Sink
+      def emit_datetime_scratch_buffer(descriptor, ar_model, builder)
+      end
+
       def filter_check_expr(index)
         bits_per_word = Filter::Indexed::BITS_PER_WORD
         "if (#{GeneratedNames.mask_local(index / bits_per_word)} & #{1 << (index % bits_per_word)}) == 0"

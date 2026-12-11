@@ -11,6 +11,7 @@ module Panko::CodeGen
           builder.indent do
             emit_model_guard(descriptor, config, "#{sink.generic_entry_name}(#{sink.entry_params})", builder)
             Generic.emit_parent_class_ivar_writes(descriptor, builder)
+            sink.emit_datetime_scratch_buffer(descriptor, ar_model, builder) if ar_model
             FieldWalk.emit_fields(
               descriptor, config, field_index, builder, sink,
               read_expr: ->(source) { GeneratedNames.method_call("record", source) },
@@ -100,6 +101,14 @@ module Panko::CodeGen
           return false if ar_model.nil?
           return false unless ::ActiveRecord.default_timezone == :utc
           return false unless ActiveRecord::AccessClassifier.datetime_typed?(ar_model, attribute.source)
+          ActiveRecord::AccessClassifier.classify(ar_model, attribute.source) == :column
+        end
+
+        # Only under +use_standard_json_time_format+ does +Date#as_json+ emit "YYYY-MM-DD".
+        def self.date_column_attribute?(attribute, ar_model)
+          return false if ar_model.nil?
+          return false unless defined?(::ActiveSupport::JSON::Encoding) && ::ActiveSupport::JSON::Encoding.use_standard_json_time_format
+          return false unless ActiveRecord::AccessClassifier.date_typed?(ar_model, attribute.source)
           ActiveRecord::AccessClassifier.classify(ar_model, attribute.source) == :column
         end
 

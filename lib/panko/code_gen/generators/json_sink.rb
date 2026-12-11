@@ -36,6 +36,11 @@ module Panko::CodeGen
         builder.line "POOL = Panko::CodeGen::WritersPool::#{subclass}.new"
       end
 
+      def emit_datetime_scratch_buffer(descriptor, ar_model, builder)
+        return unless descriptor.attributes.any? { |a| RecordAccess::Specialized.datetime_column_attribute?(a, ar_model) }
+        builder.line "dt_buf = Panko::CodeGen::DateTimeFormat.scratch_buffer"
+      end
+
       def emit_serialize_one(config, builder)
         signature = config.supports_root_key ?
           "def serialize_one(record, context: nil, scope: nil, filters: nil, root_key: nil)" :
@@ -112,6 +117,8 @@ module Panko::CodeGen
           json_column_attribute(attribute, config, index, builder)
         elsif RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
           datetime_column_attribute(attribute, config, index, builder)
+        elsif RecordAccess::Specialized.date_column_attribute?(attribute, ar_model)
+          date_column_attribute(attribute, config, index, builder)
         else
           attribute(attribute, RecordAccess::Specialized.attribute_read_expr(attribute, ar_model), config, index, builder)
         end
@@ -268,10 +275,22 @@ module Panko::CodeGen
       end
 
       def datetime_column_attribute(attribute, config, index, builder)
+        raw_column_attribute(attribute, config, index, builder) do |source_lit|
+          "Panko::CodeGen::DateTimeFormat.format_raw_into(record.read_attribute_before_type_cast(#{source_lit}), dt_buf)"
+        end
+      end
+
+      def date_column_attribute(attribute, config, index, builder)
+        raw_column_attribute(attribute, config, index, builder) do |source_lit|
+          "Panko::CodeGen::DateFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+        end
+      end
+
+      def raw_column_attribute(attribute, config, index, builder)
         source_lit = GeneratedNames.string_literal(attribute.source)
         builder.line filter_check_expr(index)
         builder.indent do
-          builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+          builder.line "value = #{yield source_lit}"
           push_attribute("value || record._read_attribute(#{source_lit})", GeneratedNames.string_literal(attribute.name), config, builder)
         end
         builder.line "end"
