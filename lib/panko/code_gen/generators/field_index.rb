@@ -9,13 +9,14 @@ module Panko::CodeGen
 
       # Look indexes up by +GeneratedNames.filter_key+, never by position:
       # {FieldWalk} emits Associations before Method Attributes.
+      # Fields sharing a filter key (two Associations on one +source+) share one index,
+      # so the indexes stay dense: the mask words and +FULL_MASKS+ are sized by +size+.
       def build(descriptor)
         index = {}
-        i = 0
         fields = descriptor.attributes + descriptor.method_attributes + descriptor.associations
         fields.each do |field|
-          index[GeneratedNames.filter_key(field)] = i
-          i += 1
+          key = GeneratedNames.filter_key(field)
+          index[key] = index.size unless index.key?(key)
         end
         index
       end
