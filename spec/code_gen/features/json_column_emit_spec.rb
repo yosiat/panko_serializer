@@ -176,6 +176,23 @@ RSpec.describe "Specialized JSON-column emit path" do
     end
   end
 
+  describe "JSON nested past Oj::Parser's 1024-level stack" do
+    it "is valid and emitted verbatim" do
+      raw = "[" * 1100 + "0" + "]" * 1100
+      expect(Panko::CodeGen.valid_json?(raw)).to be(true)
+
+      PlainPost.create!(id: 1, metadata: {"ok" => true})
+      ::ActiveRecord::Base.connection.execute("UPDATE posts SET metadata = '#{raw}' WHERE id = 1")
+      record = PlainPost.find(1)
+
+      expect(compile_for(:wire_format).serialize_one(record)).to eq(%({"id":1,"metadata":#{raw}}))
+    end
+
+    it "still rejects malformed deep JSON" do
+      expect(Panko::CodeGen.valid_json?("[" * 1100 + "0" + "]" * 1099)).to be(false)
+    end
+  end
+
   describe ":wire_format edge cases" do
     def insert_raw_metadata(id, raw_value)
       ::ActiveRecord::Base.connection.exec_insert(

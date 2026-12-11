@@ -97,6 +97,8 @@ exactly one shape.
   HTML safety to the consumer's HTML layer. `Oj::Parser#parse` freezes the String it is
   given: raw bytes read from the database are frozen in place, while a String the caller
   assigned to the attribute is validated through a copy and stays mutable.
+  `Oj::Parser`'s nesting stack holds 1024 levels, so a document nested deeper is checked
+  with `Oj.sc_parse` instead.
 - `:html_safe`: routes through `Hash#as_json` and Oj `:rails` mode. HTML-escapes `<` /
   `>` / `&` and U+2028 / U+2029 the way `ActiveSupport::JSON.encode` does. Slower than
   `:wire_format` and allocates more, because the column is parsed and re-encoded.

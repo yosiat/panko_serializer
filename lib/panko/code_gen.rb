@@ -45,6 +45,20 @@ require_relative "code_gen/writers_pool"
 # Internal code generator: turns an immutable Descriptor into a class that
 # emits JSON or a Ruby Hash.
 module Panko::CodeGen
+  # Responds to no Oj callback, so +Oj.sc_parse+ only checks the JSON is valid
+  # without building any Ruby objects.
+  JSON_NOOP_PARSER = Object.new.freeze
+
+  # Passed positionally: a +mode: :strict+ keyword would allocate a Hash per record.
+  JSON_STRICT_PARSE_OPTS = {mode: :strict}.freeze
+
+  def self.strict_parse?(raw)
+    Oj.sc_parse(JSON_NOOP_PARSER, raw, JSON_STRICT_PARSE_OPTS)
+    true
+  rescue Oj::ParseError, EncodingError, JSON::ParserError
+    false
+  end
+
   if defined?(Oj::Parser) && Gem::Version.new(Oj::VERSION) >= Gem::Version.new("3.17.8")
     JSON_VALIDATOR = Oj::Parser.new(:validate).tap { |p| p.just_one = true }
 
@@ -60,26 +74,18 @@ module Panko::CodeGen
       JSON_VALIDATOR.parse((from_user && !raw.frozen?) ? raw.dup : raw)
       true
     # Oj::Parser raises EncodingError by default, or JSON::ParserError when Oj mimics JSON.
-    rescue EncodingError, JSON::ParserError
-      false
+    # Its nesting stack holds 1024 levels; +Oj.sc_parse+ has no limit, so a deeper
+    # document is checked there instead of falling back to +null+.
+    rescue EncodingError, JSON::ParserError => e
+      e.message.start_with?("too deeply nested") && strict_parse?(raw)
     end
   else
-    # Responds to no Oj callback, so +Oj.sc_parse+ only checks the JSON is valid
-    # without building any Ruby objects.
-    JSON_NOOP_PARSER = Object.new.freeze
-
-    # Passed positionally: a +mode: :strict+ keyword would allocate a Hash per record.
-    JSON_STRICT_PARSE_OPTS = {mode: :strict}.freeze
-
     def self.valid_json?(raw, _from_user = false)
       return false unless raw.is_a?(String)
       first_byte = raw.getbyte(0)
       return false if first_byte.nil? || first_byte <= 32
 
-      Oj.sc_parse(JSON_NOOP_PARSER, raw, JSON_STRICT_PARSE_OPTS)
-      true
-    rescue Oj::ParseError, EncodingError, JSON::ParserError
-      false
+      strict_parse?(raw)
     end
   end
 
