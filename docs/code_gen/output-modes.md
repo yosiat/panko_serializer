@@ -145,7 +145,9 @@ end
 
 - When `filters` is `nil` or empty, `serialize_one` / `serialize_many` dispatch to
   `_to_hash_unfiltered(record, context, scope)`, bypassing `Filter.wrap` and every
-  `filters.drops?(N)` check.
+  `filters.drops?(N)` check. Under `guarded_model: true`, a record whose class does not
+  match the model falls back to `_generic_to_hash(..., Filter::None)`, which still runs
+  those checks (each answers false).
 - Fields are partitioned in `FieldWalk` order (`attributes` → `associations` →
   `method_attributes`) to preserve exact Ruby Hash key insertion order:
   - The **literal prefix** holds all `attributes` plus contiguous leading `associations`
