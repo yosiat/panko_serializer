@@ -48,15 +48,16 @@ module Panko::CodeGen
   if defined?(Oj::Parser) && Gem::Version.new(Oj::VERSION) >= Gem::Version.new("3.17.8")
     JSON_VALIDATOR = Oj::Parser.new(:validate).tap { |p| p.just_one = true }
 
-    # +Oj::Parser#parse+ freezes unfrozen +raw+ strings in place via +rb_str_freeze+.
-    def self.valid_json?(raw)
+    # +Oj::Parser#parse+ freezes any unfrozen String it is given. +from_user+ is true when the
+    # caller assigned +raw+, so it is parsed through a copy; database bytes are AR's own.
+    def self.valid_json?(raw, from_user = false)
       return false unless raw.is_a?(String)
       # Reject empty, whitespace-only (which Oj::Parser(:validate) accepts and push_json would
       # emit as invalid JSON), and leading whitespace (which just_one = true rejects).
       first_byte = raw.getbyte(0)
       return false if first_byte.nil? || first_byte <= 32
 
-      JSON_VALIDATOR.parse(raw)
+      JSON_VALIDATOR.parse((from_user && !raw.frozen?) ? raw.dup : raw)
       true
     # Oj::Parser raises EncodingError by default, or JSON::ParserError when Oj mimics JSON.
     rescue EncodingError, JSON::ParserError
@@ -70,7 +71,7 @@ module Panko::CodeGen
     # Passed positionally: a +mode: :strict+ keyword would allocate a Hash per record.
     JSON_STRICT_PARSE_OPTS = {mode: :strict}.freeze
 
-    def self.valid_json?(raw)
+    def self.valid_json?(raw, _from_user = false)
       return false unless raw.is_a?(String)
       first_byte = raw.getbyte(0)
       return false if first_byte.nil? || first_byte <= 32

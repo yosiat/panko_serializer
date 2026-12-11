@@ -249,7 +249,8 @@ module Panko::CodeGen
         builder.line "unless filters.drops?(#{index})"
         builder.indent do
           builder.line %(raw = record.read_attribute_before_type_cast(#{source_lit}))
-          builder.line "if Panko::CodeGen.valid_json?(raw)"
+          # A frozen raw (database bytes after the first validation) skips the ownership check.
+          builder.line "if Panko::CodeGen.valid_json?(raw, !raw.frozen? && record.__send__(:attribute_came_from_user?, #{source_lit}))"
           builder.indent do
             if config.omit_nil_attributes
               builder.line "writer.push_json(raw, #{key_lit}) unless Panko::CodeGen::JSON_NULL_TEXT.match?(raw)"

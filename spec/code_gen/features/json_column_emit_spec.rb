@@ -32,7 +32,7 @@ RSpec.describe "Specialized JSON-column emit path" do
         config: Panko::CodeGen::Config.new(json_column_emit: :wire_format)
       )
       expect(source).to include('writer.push_json(raw, "metadata")')
-      expect(source).to include("if Panko::CodeGen.valid_json?(raw)")
+      expect(source).to include("if Panko::CodeGen.valid_json?(raw, !raw.frozen? && record.__send__(:attribute_came_from_user?, \"metadata\"))")
       expect(source).not_to include("Oj.sc_parse")
       expect(source).not_to include("JSON_NOOP_PARSER")
     end
@@ -235,6 +235,16 @@ RSpec.describe "Specialized JSON-column emit path" do
 
       expect(wire_format).to eq(html_safe)
       expect(wire_format).to eq('{"id":1,"metadata":{"a":1}}')
+    end
+  end
+
+  describe "String assigned to the attribute" do
+    it ":wire_format leaves the caller's String unfrozen" do
+      raw = +'{"a":1}'
+      record = PlainPost.new(id: 1, metadata: raw)
+
+      expect(compile_for(:wire_format).serialize_one(record)).to eq('{"id":1,"metadata":{"a":1}}')
+      expect(raw).not_to be_frozen
     end
   end
 
