@@ -17,13 +17,21 @@ class StiSpecializedSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -39,5 +47,12 @@ class StiSpecializedSerializer_Hash < Fixtures::BaseSerializer
       result["make"] = Panko::CodeGen.cast_datetime(record.make)
     end
     result
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    {
+      "vin" => record._read_attribute("vin"),
+      "make" => Panko::CodeGen.cast_datetime(record.make)
+    }
   end
 end

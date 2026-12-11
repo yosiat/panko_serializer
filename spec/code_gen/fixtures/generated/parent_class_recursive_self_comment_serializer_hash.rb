@@ -18,13 +18,21 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -48,7 +56,11 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       end
       unless filters.drops?(3)
         child_filter = filters.child(:replies, ParentClassRecursiveSelfCommentSerializer_Hash::FIELD_INDEX)
-        result["replies"] = record["replies"].map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+        if child_filter.equal?(Panko::CodeGen::Filter::None)
+          result["replies"] = record["replies"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        else
+          result["replies"] = record["replies"].map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+        end
       end
       unless filters.drops?(2)
         value = self.viewer_tag
@@ -67,13 +79,46 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       end
       unless filters.drops?(3)
         child_filter = filters.child(:replies, ParentClassRecursiveSelfCommentSerializer_Hash::FIELD_INDEX)
-        result["replies"] = record.replies.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+        if child_filter.equal?(Panko::CodeGen::Filter::None)
+          result["replies"] = record.replies.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        else
+          result["replies"] = record.replies.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+        end
       end
       unless filters.drops?(2)
         value = self.viewer_tag
         unless value.equal?(Panko::CodeGen::SKIP)
           result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
         end
+      end
+      result
+    end
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    @object = record
+    @context = context
+    @scope = scope
+    if record.is_a?(Hash)
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record["id"]),
+        "body" => Panko::CodeGen.cast_datetime(record["body"]),
+        "replies" => record["replies"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+      }
+      value = self.viewer_tag
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
+      end
+      result
+    else
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record.id),
+        "body" => Panko::CodeGen.cast_datetime(record.body),
+        "replies" => record.replies.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+      }
+      value = self.viewer_tag
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
       end
       result
     end

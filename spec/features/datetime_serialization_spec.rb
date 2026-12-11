@@ -60,6 +60,8 @@ describe "Datetime serialization" do
     result = Oj.load(serializer_class.new.serialize_to_json(unsaved))
 
     expect(result["created_at"]).to eq(dirty_time.as_json)
+    expect(serializer_class.new.serialize(unsaved))
+      .to eq("name" => name, "created_at" => dirty_time.as_json)
   end
 
   it "renders nil for a nil datetime column" do

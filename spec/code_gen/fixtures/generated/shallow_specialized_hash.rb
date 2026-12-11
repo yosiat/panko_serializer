@@ -20,13 +20,21 @@ class ShallowSpecializedSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -61,6 +69,27 @@ class ShallowSpecializedSerializer_Hash < Fixtures::BaseSerializer
       unless value.equal?(Panko::CodeGen::SKIP)
         result["contextual"] = Panko::CodeGen.cast_datetime(value)
       end
+    end
+    result
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    result = {
+      "id" => Panko::CodeGen.cast_datetime(record.id),
+      "title" => Panko::CodeGen.cast_datetime(record.title),
+      "headline" => Panko::CodeGen.cast_datetime((record._has_attribute?("headline") ? record._read_attribute("headline") : record.headline))
+    }
+    value = @cb_0.call
+    unless value.equal?(Panko::CodeGen::SKIP)
+      result["static"] = Panko::CodeGen.cast_datetime(value)
+    end
+    value = @cb_1.call(record)
+    unless value.equal?(Panko::CodeGen::SKIP)
+      result["hidden"] = Panko::CodeGen.cast_datetime(value)
+    end
+    value = @cb_2.call(record, context)
+    unless value.equal?(Panko::CodeGen::SKIP)
+      result["contextual"] = Panko::CodeGen.cast_datetime(value)
     end
     result
   end

@@ -23,13 +23,21 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -48,13 +56,22 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
           result["author"] = if value.nil?
             nil
           else
-            @child_0._to_hash(value, context, scope, filters.child(:author, NestedCompositionAuthorSerializer_Hash::FIELD_INDEX))
+            child_filter = filters.child(:author, NestedCompositionAuthorSerializer_Hash::FIELD_INDEX)
+            if child_filter.equal?(Panko::CodeGen::Filter::None)
+              @child_0._to_hash_unfiltered(value, context, scope)
+            else
+              @child_0._to_hash(value, context, scope, child_filter)
+            end
           end
         end
       end
       unless filters.drops?(2)
         child_filter = filters.child(:comments, NestedCompositionCommentSerializer_Hash::FIELD_INDEX)
-        result["comments"] = record["comments"].map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        if child_filter.equal?(Panko::CodeGen::Filter::None)
+          result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+        else
+          result["comments"] = record["comments"].map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        end
       end
       result
     else
@@ -68,14 +85,55 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
           result["author"] = if value.nil?
             nil
           else
-            @child_0._to_hash(value, context, scope, filters.child(:author, NestedCompositionAuthorSerializer_Hash::FIELD_INDEX))
+            child_filter = filters.child(:author, NestedCompositionAuthorSerializer_Hash::FIELD_INDEX)
+            if child_filter.equal?(Panko::CodeGen::Filter::None)
+              @child_0._to_hash_unfiltered(value, context, scope)
+            else
+              @child_0._to_hash(value, context, scope, child_filter)
+            end
           end
         end
       end
       unless filters.drops?(2)
         child_filter = filters.child(:comments, NestedCompositionCommentSerializer_Hash::FIELD_INDEX)
-        result["comments"] = record.comments.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        if child_filter.equal?(Panko::CodeGen::Filter::None)
+          result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+        else
+          result["comments"] = record.comments.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+        end
       end
+      result
+    end
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    if record.is_a?(Hash)
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record["id"])
+      }
+      if @cb_if_0.call(record, context)
+        value = record["author"]
+        result["author"] = if value.nil?
+          nil
+        else
+          @child_0._to_hash_unfiltered(value, context, scope)
+        end
+      end
+      result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      result
+    else
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record.id)
+      }
+      if @cb_if_0.call(record, context)
+        value = record.author
+        result["author"] = if value.nil?
+          nil
+        else
+          @child_0._to_hash_unfiltered(value, context, scope)
+        end
+      end
+      result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
       result
     end
   end

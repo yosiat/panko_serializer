@@ -18,13 +18,21 @@ class ConfigOmitNilAttributesSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -64,6 +72,32 @@ class ConfigOmitNilAttributesSerializer_Hash < Fixtures::BaseSerializer
         unless value.equal?(Panko::CodeGen::SKIP)
           result["nickname"] = Panko::CodeGen.cast_datetime(value)
         end
+      end
+      result
+    end
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    if record.is_a?(Hash)
+      result = {}
+      value = record["id"]
+      result["id"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
+      value = record["name"]
+      result["name"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
+      value = @cb_0.call
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["nickname"] = Panko::CodeGen.cast_datetime(value)
+      end
+      result
+    else
+      result = {}
+      value = record.id
+      result["id"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
+      value = record.name
+      result["name"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
+      value = @cb_0.call
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["nickname"] = Panko::CodeGen.cast_datetime(value)
       end
       result
     end

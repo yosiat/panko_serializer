@@ -17,13 +17,21 @@ class ParentClassMemoizedSerializer_Hash < ParentClassMemoizedBase
   end
 
   def serialize_one(record, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    _to_hash(record, context, scope, filters)
+    if filters.nil? || filters.empty?
+      _to_hash_unfiltered(record, context, scope)
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      _to_hash(record, context, scope, filters)
+    end
   end
 
   def serialize_many(records, context: nil, scope: nil, filters: nil)
-    filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
-    records.map { |r| _to_hash(r, context, scope, filters) }
+    if filters.nil? || filters.empty?
+      records.map { |r| _to_hash_unfiltered(r, context, scope) }
+    else
+      filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
+      records.map { |r| _to_hash(r, context, scope, filters) }
+    end
   end
 
   def _release
@@ -73,6 +81,39 @@ class ParentClassMemoizedSerializer_Hash < ParentClassMemoizedBase
         unless value.equal?(Panko::CodeGen::SKIP)
           result["nickname"] = Panko::CodeGen.cast_datetime(value)
         end
+      end
+      result
+    end
+  end
+
+  def _to_hash_unfiltered(record, context, scope)
+    @object = record
+    @context = context
+    @scope = scope
+    if record.is_a?(Hash)
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record["id"])
+      }
+      value = self.greeting
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["greeting"] = Panko::CodeGen.cast_datetime(value)
+      end
+      value = self.nickname
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["nickname"] = Panko::CodeGen.cast_datetime(value)
+      end
+      result
+    else
+      result = {
+        "id" => Panko::CodeGen.cast_datetime(record.id)
+      }
+      value = self.greeting
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["greeting"] = Panko::CodeGen.cast_datetime(value)
+      end
+      value = self.nickname
+      unless value.equal?(Panko::CodeGen::SKIP)
+        result["nickname"] = Panko::CodeGen.cast_datetime(value)
       end
       result
     end

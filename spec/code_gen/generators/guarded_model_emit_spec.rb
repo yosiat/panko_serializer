@@ -41,7 +41,11 @@ RSpec.describe "Specialized guarded-model emit" do
       expect(source).to include(
         "return #{generic_to_hash}(record, context, scope, filters) unless record.instance_of?(::PlainPost)"
       )
+      expect(source).to include(
+        "return #{generic_to_hash}(record, context, scope, Panko::CodeGen::Filter::None) unless record.instance_of?(::PlainPost)"
+      )
       expect(source).to include("def #{generic_to_hash}(record, context, scope, filters)")
+      expect(source).not_to include("def _generic_to_hash_unfiltered")
     end
 
     it "emits no guard and no twin without the flag" do

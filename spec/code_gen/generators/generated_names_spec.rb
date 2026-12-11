@@ -75,6 +75,7 @@ RSpec.describe Panko::CodeGen::Generators::GeneratedNames do
     it "pins the per-mode entry points and their guarded generic twins" do
       expect(described_class.write_one).to eq("_write_one")
       expect(described_class.to_hash).to eq("_to_hash")
+      expect(described_class.to_hash_unfiltered).to eq("_to_hash_unfiltered")
       expect(described_class.generic_write_one).to eq("_generic_write_one")
       expect(described_class.generic_to_hash).to eq("_generic_to_hash")
     end
@@ -84,6 +85,8 @@ RSpec.describe Panko::CodeGen::Generators::GeneratedNames do
       expect(described_class.write_one_object).to eq("_write_one_object")
       expect(described_class.to_hash_hash).to eq("_to_hash_hash")
       expect(described_class.to_hash_object).to eq("_to_hash_object")
+      expect(described_class.to_hash_unfiltered_hash).to eq("_to_hash_unfiltered_hash")
+      expect(described_class.to_hash_unfiltered_object).to eq("_to_hash_unfiltered_object")
     end
   end
 

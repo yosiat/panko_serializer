@@ -79,6 +79,18 @@ module Panko::CodeGen
         "_to_hash_object"
       end
 
+      def to_hash_unfiltered
+        "_to_hash_unfiltered"
+      end
+
+      def to_hash_unfiltered_hash
+        "_to_hash_unfiltered_hash"
+      end
+
+      def to_hash_unfiltered_object
+        "_to_hash_unfiltered_object"
+      end
+
       def field_index_const
         "FIELD_INDEX"
       end
