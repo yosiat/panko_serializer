@@ -7,7 +7,8 @@ module Panko::CodeGen
     # Checks that every +if (mW & BIT) == 0+ wrapper in emitted source carries
     # the word/bit its class's +FIELD_INDEX+ binds for that wrapper's Field.
     module FieldIndexParity
-      CLASS_BLOCK_RE = /^class (\w+_(?:JSON|Hash))$\n(.*?)\n^end$/m
+      # Every Generated Class subclasses its Descriptor's +parent_class+.
+      CLASS_BLOCK_RE = /^class (\w+_(?:JSON|Hash))(?: < [\w:]+)?$\n(.*?)\n^end$/m
 
       FIELD_INDEX_RE = /^\s*FIELD_INDEX = \{([^}]*)\}\.freeze$/
 
@@ -20,8 +21,11 @@ module Panko::CodeGen
       module_function
 
       def failures(source)
+        classes = source.scan(CLASS_BLOCK_RE)
+        return ["no Generated Class found in the source - nothing to verify"] if classes.empty?
+
         out = []
-        source.scan(CLASS_BLOCK_RE).each do |class_name, body|
+        classes.each do |class_name, body|
           field_index = parse_field_index(body)
           next if field_index.nil? || field_index.empty?
           out.concat(verify_class(class_name, body, field_index))
