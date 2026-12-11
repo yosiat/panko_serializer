@@ -155,11 +155,11 @@ module Panko::CodeGen
       private
 
       # +result+ starts nil so a body that raises hands checkin nil, and the writer is dropped.
-      def with_writer(builder, &block)
+      def with_writer(builder, &)
         builder.line "writer = POOL.checkout"
         builder.line "result = nil"
         builder.line "begin"
-        builder.indent(&block)
+        builder.indent(&)
         builder.line "ensure"
         builder.indent do
           builder.line "POOL.checkin(writer, result)"

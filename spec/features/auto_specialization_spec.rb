@@ -291,8 +291,8 @@ describe "Auto-specialization" do
     end
   end
 
-  def silence_warnings_to_stderr(&block)
-    capture_warnings(&block)
+  def silence_warnings_to_stderr(&)
+    capture_warnings(&)
     nil
   end
 
