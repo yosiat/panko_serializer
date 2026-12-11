@@ -287,6 +287,20 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       )
     end
 
+    it "omits nil attributes under omit_nil_attributes and keeps later keys in order" do
+      config = Panko::CodeGen::Config.new(omit_nil_attributes: true)
+      descriptor = build_descriptor(
+        "OmitNilLiteralSerializer",
+        attributes: [attr(:id), attr(:name), attr(:flag)],
+        associations: [assoc(:tags, kind: :has_many, descriptor: child_descriptor)],
+        method_attributes: [method_attr(:label, -> {})]
+      )
+      instance = compile_instance(descriptor, config: config)
+      out = instance.serialize_one({"id" => 1, "name" => nil, "flag" => false, "tags" => [{"id" => 2}]})
+      expect(out).to eq("id" => 1, "flag" => false, "tags" => [{"id" => 2}], "label" => nil)
+      expect(out.keys).to eq(%w[id flag tags label])
+    end
+
     it "handles supports_root_key: true for unfiltered serialize_one and serialize_many, and validates root_key" do
       config = Panko::CodeGen::Config.new(supports_root_key: true)
       descriptor = build_descriptor("RootKeyLiteralSerializer", attributes: [attr(:id), attr(:title)])
@@ -554,7 +568,8 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
         configs = [
           fixture::CONFIG,
           fixture::CONFIG.with(null_for_missing_has_one: false),
-          fixture::CONFIG.with(hash_output_key_type: :symbol)
+          fixture::CONFIG.with(hash_output_key_type: :symbol),
+          fixture::CONFIG.with(omit_nil_attributes: true)
         ]
         configs << fixture::CONFIG.with(guarded_model: true) if descriptor.model
 

@@ -90,16 +90,8 @@ module Panko::CodeGen
       # +cast: false+ skips +cast_datetime+ when the column type proves the cast would
       # return the value unchanged; the wrapper otherwise runs on every write.
       def attribute(attribute, read_expr, config, index, builder, cast: true)
-        key_lit = key_literal(attribute.name, config)
         builder.line "unless filters.drops?(#{index})"
-        builder.indent do
-          if config.omit_nil_attributes
-            builder.line "value = #{read_expr}"
-            builder.line "result[#{key_lit}] = #{cast ? "Panko::CodeGen.cast_datetime(value)" : "value"} unless value.nil?"
-          else
-            builder.line "result[#{key_lit}] = #{cast ? "Panko::CodeGen.cast_datetime(#{read_expr})" : read_expr}"
-          end
-        end
+        builder.indent { attribute_body(attribute, read_expr, config, builder, cast: cast) }
         builder.line "end"
       end
 
@@ -134,14 +126,21 @@ module Panko::CodeGen
         indexed_assocs = descriptor.associations.each_with_index.to_a
         # Stop at the first non-qualifying association so Ruby Hash key insertion order
         # stays identical to FieldWalk when trailing fields are added after the literal.
-        prefix_assocs = indexed_assocs.take_while { |assoc, _| unconditional_association?(assoc, config) }
+        # Under omit_nil_attributes a nil attribute writes no key, so no field fits a literal.
+        literal = !config.omit_nil_attributes
+        prefix_assocs = literal ? indexed_assocs.take_while { |assoc, _| unconditional_association?(assoc, config) } : []
         trailing_assocs = indexed_assocs.drop(prefix_assocs.size)
-        has_trailing = !trailing_assocs.empty? || !descriptor.method_attributes.empty?
+        has_trailing = !literal || !trailing_assocs.empty? || !descriptor.method_attributes.empty?
 
-        prefix_entries = build_prefix_entries(descriptor, prefix_assocs, config, read_expr, ar_model)
+        prefix_entries = literal ? build_prefix_entries(descriptor, prefix_assocs, config, read_expr, ar_model) : []
         emit_prefix_hash(prefix_entries, has_trailing, builder)
         return unless has_trailing
 
+        unless literal
+          descriptor.attributes.each do |attribute|
+            unfiltered_attribute(attribute, config, read_expr, ar_model, builder)
+          end
+        end
         trailing_assocs.each do |assoc, position|
           emit_association_body(assoc, position, read_expr.call(assoc.source), config, builder, filtered: false)
         end
@@ -180,6 +179,25 @@ module Panko::CodeGen
           entries << prefix_association_entry(assoc, position, read_expr.call(assoc.source), config)
         end
         entries
+      end
+
+      def unfiltered_attribute(attribute, config, read_expr, ar_model, builder)
+        if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
+          return datetime_column_attribute_body(attribute, config, builder)
+        end
+        expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
+        cast = !ar_model || !RecordAccess::Specialized.plain_column_attribute?(attribute, ar_model)
+        attribute_body(attribute, expr, config, builder, cast: cast)
+      end
+
+      def attribute_body(attribute, read_expr, config, builder, cast:)
+        key_lit = key_literal(attribute.name, config)
+        if config.omit_nil_attributes
+          builder.line "value = #{read_expr}"
+          builder.line "result[#{key_lit}] = #{cast ? "Panko::CodeGen.cast_datetime(value)" : "value"} unless value.nil?"
+        else
+          builder.line "result[#{key_lit}] = #{cast ? "Panko::CodeGen.cast_datetime(#{read_expr})" : read_expr}"
+        end
       end
 
       def prefix_attribute_entry(attribute, config, read_expr, ar_model)
@@ -349,19 +367,21 @@ module Panko::CodeGen
       # +format_raw+ returns nil for raw values it cannot format; the typed-read
       # fallback then goes through +cast_datetime+ so a Time still becomes a String.
       def datetime_column_attribute(attribute, config, index, builder)
-        source_lit = GeneratedNames.string_literal(attribute.source)
         builder.line "unless filters.drops?(#{index})"
-        builder.indent do
-          builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
-          if config.omit_nil_attributes
-            builder.line "value = Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})) if value.nil?"
-            builder.line "result[#{key_literal(attribute.name, config)}] = value unless value.nil?"
-          else
-            builder.line "result[#{key_literal(attribute.name, config)}] = value || " \
-              "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit}))"
-          end
-        end
+        builder.indent { datetime_column_attribute_body(attribute, config, builder) }
         builder.line "end"
+      end
+
+      def datetime_column_attribute_body(attribute, config, builder)
+        source_lit = GeneratedNames.string_literal(attribute.source)
+        builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+        if config.omit_nil_attributes
+          builder.line "value = Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})) if value.nil?"
+          builder.line "result[#{key_literal(attribute.name, config)}] = value unless value.nil?"
+        else
+          builder.line "result[#{key_literal(attribute.name, config)}] = value || " \
+            "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit}))"
+        end
       end
     end
   end
