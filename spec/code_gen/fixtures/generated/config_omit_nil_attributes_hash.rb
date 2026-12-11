@@ -41,16 +41,17 @@ class ConfigOmitNilAttributesSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         value = record["id"]
         result["id"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = record["name"]
         result["name"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call
         unless value.equal?(Panko::CodeGen::SKIP)
           result["nickname"] = Panko::CodeGen.cast_datetime(value)
@@ -58,16 +59,17 @@ class ConfigOmitNilAttributesSerializer_Hash < Fixtures::BaseSerializer
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         value = record.id
         result["id"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = record.name
         result["name"] = Panko::CodeGen.cast_datetime(value) unless value.nil?
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call
         unless value.equal?(Panko::CodeGen::SKIP)
           result["nickname"] = Panko::CodeGen.cast_datetime(value)

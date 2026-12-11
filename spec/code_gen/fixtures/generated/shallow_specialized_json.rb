@@ -70,29 +70,30 @@ class ShallowSpecializedSerializer_JSON < Fixtures::BaseSerializer
   end
 
   def _write_one(record, writer, context, scope, filters)
+    m0 = filters.drops_mask
     writer.push_object
-    unless filters.drops?(0)
+    if (m0 & 1) == 0
       writer.push_value(record.id, "id")
     end
-    unless filters.drops?(1)
+    if (m0 & 2) == 0
       writer.push_value(record.title, "title")
     end
-    unless filters.drops?(2)
+    if (m0 & 4) == 0
       writer.push_value((record._has_attribute?("headline") ? record._read_attribute("headline") : record.headline), "headline")
     end
-    unless filters.drops?(3)
+    if (m0 & 8) == 0
       value = @cb_0.call
       unless value.equal?(Panko::CodeGen::SKIP)
         writer.push_value(value, "static")
       end
     end
-    unless filters.drops?(4)
+    if (m0 & 16) == 0
       value = @cb_1.call(record)
       unless value.equal?(Panko::CodeGen::SKIP)
         writer.push_value(value, "hidden")
       end
     end
-    unless filters.drops?(5)
+    if (m0 & 32) == 0
       value = @cb_2.call(record, context)
       unless value.equal?(Panko::CodeGen::SKIP)
         writer.push_value(value, "contextual")

@@ -44,14 +44,15 @@ class RecursiveMutualFolderSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["name"] = Panko::CodeGen.cast_datetime(record["name"])
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         child_filter = filters.child(:items, RecursiveMutualItemSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
           result["items"] = record["items"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
@@ -61,14 +62,15 @@ class RecursiveMutualFolderSerializer_Hash < Fixtures::BaseSerializer
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["name"] = Panko::CodeGen.cast_datetime(record.name)
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         child_filter = filters.child(:items, RecursiveMutualItemSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
           result["items"] = record.items.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }

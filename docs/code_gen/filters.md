@@ -82,23 +82,27 @@ object; it never branches on `filters.nil?`.
 
 ```ruby
 # Shape of the normalized Filter interface (internal):
-filter.drops?(2)                                          # => Boolean, is the Field at this FIELD_INDEX dropped?
+filter.drops_mask                                         # => 62-bit Integer bitmask (when field count <= 62)
+filter.drops_masks                                        # => Array<Integer> of 62-bit words (when field count > 62)
+filter.drops?(2)                                          # => Boolean, direct index check (used by specs)
 filter.child(:author, AuthorSerializer_JSON::FIELD_INDEX) # => Filter, sub-filter for a nested Association's Source
 ```
 
-`drops?` is keyed by the Field's **integer `FIELD_INDEX`** (each Generated Class carries a
-frozen `FIELD_INDEX` constant assigning one index per Field at compile time), not by the
-output name: so the hot path is one indexed lookup with no per-call symbol hashing. `child`
-takes the nested Association's **Source** symbol plus the child class's own `FIELD_INDEX`
-constant (the parent statically knows the child class, so it emits that constant token
-directly).
+Each Field has a compile-time **integer `FIELD_INDEX`** (stored in the Generated Class's
+frozen `FIELD_INDEX` constant). At the top of `_write_one` / `_to_hash`, the generated
+method loads `m0 = filters.drops_mask` (or `_dm = filters.drops_masks` with per-word
+locals `m0`, `m1`, ... when the class has more than 62 Fields). Each Field guard is an
+inline bitwise test against a compile-time constant (`(m0 & 4) == 0`), avoiding method
+dispatch and array indexing on every Field. `child` takes the nested Association's
+**Source** symbol plus the child class's own `FIELD_INDEX` constant (the parent statically
+knows the child class, so it emits that constant token directly).
 
 At a nested call site the parent emits:
 
 ```ruby
 # Inside PostSerializer_JSON#_write_one, for the :author has_one Association at FIELD_INDEX 2
 # (the Source read + nil handling around the call are elided here, see generated-class.md):
-unless filters.drops?(2)
+if (m0 & 4) == 0
   writer.push_key("author")
   @author_serializer._write_one(value, writer, context, scope,
                                 filters.child(:author, AuthorSerializer_JSON::FIELD_INDEX))
@@ -111,7 +115,8 @@ filter, `child` returns the same no-filter singleton, so recursion stays allocat
 ## No-filter fast path
 
 The no-filter singleton (`Panko::CodeGen::Filter::None`) has trivial implementations:
-`drops?` always returns `false`, `child` always returns itself.
+`drops_mask` returns `0`, `drops_masks` returns a frozen array of zeros (`ZERO_MASKS`),
+`drops?` always returns `false`, and `child` always returns itself.
 These calls are prime YJIT inlining targets and the common case (caller passed no
 `filters:`) incurs no Hash lookups, no Array scans, no allocations.
 
@@ -126,22 +131,28 @@ literal population in Hash mode).
 
 ## Internal representation: the Indexed filter
 
-The public `filters:` Hash shape and the Filter-object interface (`drops?`, `child`)
-are the contract; the **implementation** behind them is the **Indexed** filter
-(`lib/panko/code_gen/filters/indexed.rb`, with the no-filter singleton in
+The public `filters:` Hash shape and the Filter interface (`drops_mask`, `drops_masks`,
+`drops?`, `child`) are the contract; the **implementation** behind them is the **Indexed**
+filter (`lib/panko/code_gen/filters/indexed.rb`, with the no-filter singleton in
 `lib/panko/code_gen/filters/none.rb`). `Filter.wrap` walks the caller's Hash once against
 the Generated Class's `FIELD_INDEX` and builds the single representation behind that
 contract:
 
-- **`Indexed::Array`** - a Boolean `Array` sized to the class's Field count, `true` at
-  each dropped Field's index. `drops?(i)` is one indexed `Array#[]` load.
+- **`Indexed::Mask`** - a 62-bit immediate `Integer` bitmask (`1` bit at each dropped Field's
+  index) for serializers with up to 62 Fields (`drops_mask`), or an `Array` of 62-bit
+  immediate `Integer` words when the Field count exceeds 62 (`drops_masks`). Keeping 62 bits
+  per word keeps every mask and bitwise check within 64-bit Ruby's immediate `Integer` range
+  (no Bignum allocations). `child` lazily caches resolved sub-filters in flat `[source,
+  field_index, resolved]` triples keyed by `field_index` identity, or returns `Filter::None`
+  immediately when no child sub-hashes exist.
 
-It satisfies the same `drops?(<integer>)` / `child(<symbol>, <field_index>)`
-contract as `Filter::None`, so emitted code stays monomorphic across the two shapes.
+It satisfies the same `drops_mask` / `drops_masks` / `drops?(<integer>)` /
+`child(<symbol>, <field_index>)` contract as `Filter::None`, so emitted code stays
+monomorphic across the two shapes.
 
 ## No compile-time disable knob
 
 Filter support is a **default, unconditional feature** of every **Generated Class**. There
 is no `Config` flag to switch it off: the no-filter case is already cheap via the
-`Filter::None` singleton, and the filtered path costs one indexed `drops?` lookup per Field.
+`Filter::None` singleton, and the filtered path costs one inline bitwise test per Field.
 No caller-visible knob is warranted.

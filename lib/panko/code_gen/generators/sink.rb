@@ -3,6 +3,11 @@
 module Panko::CodeGen
   module Generators
     class Sink
+      def filter_check_expr(index)
+        bits_per_word = Filter::Indexed::BITS_PER_WORD
+        "if (#{GeneratedNames.mask_local(index / bits_per_word)} & #{1 << (index % bits_per_word)}) == 0"
+      end
+
       # The child's +FIELD_INDEX+ is read through its class name when the method runs, so
       # self-recursive Descriptors resolve it.
       def child_filter_expr(association)

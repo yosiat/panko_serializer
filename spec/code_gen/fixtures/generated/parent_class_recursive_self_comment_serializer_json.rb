@@ -75,14 +75,15 @@ class ParentClassRecursiveSelfCommentSerializer_JSON < ParentClassRecursiveBase
     @context = context
     @scope = scope
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record["id"], "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         writer.push_value(record["body"], "body")
       end
-      unless filters.drops?(3)
+      if (m0 & 8) == 0
         child_filter = filters.child(:replies, ParentClassRecursiveSelfCommentSerializer_JSON::FIELD_INDEX)
         writer.push_array("replies")
         record["replies"].each do |element|
@@ -90,7 +91,7 @@ class ParentClassRecursiveSelfCommentSerializer_JSON < ParentClassRecursiveBase
         end
         writer.pop
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = self.viewer_tag
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "viewer_tag")
@@ -98,14 +99,15 @@ class ParentClassRecursiveSelfCommentSerializer_JSON < ParentClassRecursiveBase
       end
       writer.pop
     else
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record.id, "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         writer.push_value(record.body, "body")
       end
-      unless filters.drops?(3)
+      if (m0 & 8) == 0
         child_filter = filters.child(:replies, ParentClassRecursiveSelfCommentSerializer_JSON::FIELD_INDEX)
         writer.push_array("replies")
         record.replies.each do |element|
@@ -113,7 +115,7 @@ class ParentClassRecursiveSelfCommentSerializer_JSON < ParentClassRecursiveBase
         end
         writer.pop
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = self.viewer_tag
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "viewer_tag")

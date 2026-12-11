@@ -116,7 +116,7 @@ One `_write_one` (JSON mode) / `_to_hash` (Hash mode) is emitted. Its body branc
 on the **Record** shape, with both field-emit shapes inlined under the branch arms:
 
 ```ruby
-# Simplified: the per-Field `unless filters.drops?(i)` guards are omitted.
+# Simplified: the per-Field `if (m0 & bit) == 0` bitmask guards are omitted.
 def _write_one(record, writer, context, scope, filters)
   if record.is_a?(Hash)
     writer.push_object

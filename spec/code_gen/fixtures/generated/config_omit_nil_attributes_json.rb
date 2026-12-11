@@ -69,16 +69,17 @@ class ConfigOmitNilAttributesSerializer_JSON < Fixtures::BaseSerializer
 
   def _write_one(record, writer, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         value = record["id"]
         writer.push_value(value, "id") unless value.nil?
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = record["name"]
         writer.push_value(value, "name") unless value.nil?
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "nickname")
@@ -86,16 +87,17 @@ class ConfigOmitNilAttributesSerializer_JSON < Fixtures::BaseSerializer
       end
       writer.pop
     else
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         value = record.id
         writer.push_value(value, "id") unless value.nil?
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = record.name
         writer.push_value(value, "name") unless value.nil?
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "nickname")

@@ -39,11 +39,12 @@ class StiSpecializedSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def _to_hash(record, context, scope, filters)
+    m0 = filters.drops_mask
     result = {}
-    unless filters.drops?(0)
+    if (m0 & 1) == 0
       result["vin"] = record._read_attribute("vin")
     end
-    unless filters.drops?(1)
+    if (m0 & 2) == 0
       result["make"] = Panko::CodeGen.cast_datetime(record.make)
     end
     result

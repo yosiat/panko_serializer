@@ -4,8 +4,8 @@ require "rspec/expectations"
 
 module Panko::CodeGen
   module Spec
-    # Checks that every +unless filters.drops?(N)+ wrapper in emitted source carries
-    # the integer its class's +FIELD_INDEX+ binds for that wrapper's Field.
+    # Checks that every +if (mW & BIT) == 0+ wrapper in emitted source carries
+    # the word/bit its class's +FIELD_INDEX+ binds for that wrapper's Field.
     module FieldIndexParity
       CLASS_BLOCK_RE = /^class (\w+_(?:JSON|Hash))$\n(.*?)\n^end$/m
 
@@ -15,7 +15,7 @@ module Panko::CodeGen
 
       # The closing +end+ must sit at the wrapper's own column, so the match does not
       # stop at the +end+ of a nested +if+/+unless+ inside the wrapper.
-      DROPS_RE = /^([ \t]+)unless filters\.drops\?\((\d+)\)$\n(.*?)\n\1end$/m
+      DROPS_RE = /^([ \t]+)if \(m(\d+) & (\d+)\) == 0$\n(.*?)\n\1end$/m
 
       module_function
 
@@ -38,17 +38,24 @@ module Panko::CodeGen
 
       def verify_class(class_name, body, field_index)
         failures = []
-        body.scan(DROPS_RE).each do |_indent, n_str, wrapper_body|
-          n = n_str.to_i
+        bits_per_word = Panko::CodeGen::Filter::Indexed::BITS_PER_WORD
+        body.scan(DROPS_RE).each do |_indent, word_str, bit_str, wrapper_body|
+          word = word_str.to_i
+          bit = bit_str.to_i
+          if bit <= 0 || (bit & (bit - 1)) != 0 || bit.bit_length > bits_per_word
+            failures << "#{class_name}: wrapper `if (m#{word} & #{bit}) == 0` uses invalid bitmask #{bit}"
+            next
+          end
+          n = word * bits_per_word + (bit.bit_length - 1)
           name = identify_field_name(wrapper_body, field_index.keys)
           if name.nil?
-            failures << "#{class_name}: wrapper `unless filters.drops?(#{n})` " \
+            failures << "#{class_name}: wrapper `if (m#{word} & #{bit}) == 0` (index #{n}) " \
               "matches no unique FIELD_INDEX name in its body - cannot verify parity"
             next
           end
           expected = field_index[name]
           if expected != n
-            failures << "#{class_name}: wrapper `unless filters.drops?(#{n})` " \
+            failures << "#{class_name}: wrapper `if (m#{word} & #{bit}) == 0` (index #{n}) " \
               "emits Field :#{name}, but FIELD_INDEX[:#{name}] = #{expected}"
           end
         end

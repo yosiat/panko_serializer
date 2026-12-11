@@ -114,6 +114,15 @@ RSpec.describe Panko::CodeGen::Generators::FieldIndex do
       ]
     )
 
+    wide_attributes = Panko::CodeGen::Descriptor.new(
+      name: "FieldIndexParityWideAttributesSerializer",
+      model: nil,
+      parent_class: Fixtures::BaseSerializer,
+      attributes: (0...65).map { |i| Panko::CodeGen::Attribute.new(name: :"f#{i}", source: :"f#{i}") },
+      method_attributes: [],
+      associations: []
+    )
+
     cases = {
       "attributes only" => Fixtures::ShallowGeneric::DESCRIPTOR,
       "attributes + method attributes" => attributes_and_method_attributes,
@@ -121,13 +130,14 @@ RSpec.describe Panko::CodeGen::Generators::FieldIndex do
       "full mix (attributes + method attributes + associations)" => full_mix,
       "aliased association (source != name)" => aliased_association,
       "recursive self-reference" => Fixtures::RecursiveSelf::DESCRIPTOR,
-      "mutual recursion" => Fixtures::RecursiveMutual::DESCRIPTOR
+      "mutual recursion" => Fixtures::RecursiveMutual::DESCRIPTOR,
+      "wide attributes (> 62 fields, multi-word bitmask)" => wide_attributes
     }
 
     cases.each do |label, descriptor|
       %i[json hash].each do |mode|
         context "with #{label} (#{mode} mode)" do
-          it "every `unless filters.drops?(N)` wrapper's N matches FIELD_INDEX[name]" do
+          it "every `if (mW & BIT) == 0` wrapper's index matches FIELD_INDEX[name]" do
             source = Panko::CodeGen::Generator.emit(descriptor, output: mode, config: config)
             expect(source).to have_field_index_parity
           end

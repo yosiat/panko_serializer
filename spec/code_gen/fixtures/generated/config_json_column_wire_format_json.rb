@@ -67,11 +67,12 @@ class ConfigJsonColumnWireFormatSerializer_JSON < Fixtures::BaseSerializer
   end
 
   def _write_one(record, writer, context, scope, filters)
+    m0 = filters.drops_mask
     writer.push_object
-    unless filters.drops?(0)
+    if (m0 & 1) == 0
       writer.push_value(record.id, "id")
     end
-    unless filters.drops?(1)
+    if (m0 & 2) == 0
       raw = record.read_attribute_before_type_cast("metadata")
       if Panko::CodeGen.valid_json?(raw, !raw.frozen? && record.__send__(:attribute_came_from_user?, "metadata"))
         writer.push_json(raw, "metadata")

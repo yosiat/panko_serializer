@@ -2,8 +2,8 @@
 
 module Panko::CodeGen
   module Generators
-    # Indexes are written into each Field's +filters.drops?(N)+ check, so
-    # filtering a Field costs one Array lookup instead of a Hash lookup.
+    # Indexes map each Field to its bit in the runtime filter bitmask, so
+    # filtering a Field costs one bitwise test on a local Integer instead of a Hash lookup.
     module FieldIndex
       module_function
 
