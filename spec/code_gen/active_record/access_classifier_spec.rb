@@ -227,6 +227,23 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.datetime_typed?(model, :title)).to be(false)
     end
 
+    it "returns false for a custom subclass, which may override #deserialize" do
+      custom = Class.new(::ActiveRecord::Type::DateTime)
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, custom.new
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(false)
+    end
+
+    it "returns true through the time-zone-aware attribute wrapper" do
+      converter = ::ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter.new(::ActiveRecord::Type::DateTime.new)
+      stub_model = Class.new do
+        define_singleton_method(:type_for_attribute) { |_name| converter }
+      end
+      expect(described_class.datetime_typed?(stub_model, :title)).to be(true)
+    end
+
     it "returns false for an ActiveRecord::Encryption::EncryptedAttributeType wrapping a datetime" do
       encrypted_type = ::ActiveRecord::Encryption::EncryptedAttributeType.new(
         scheme: ::ActiveRecord::Encryption::Scheme.new,
@@ -259,6 +276,15 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.date_typed?(Post, :title)).to be(false)
       expect(described_class.date_typed?(Post, :views)).to be(false)
       expect(described_class.date_typed?(Post, :does_not_exist)).to be(false)
+    end
+
+    it "returns false for a custom subclass, which may override #deserialize" do
+      custom = Class.new(::ActiveRecord::Type::Date)
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, custom.new
+      end
+      expect(described_class.date_typed?(model, :title)).to be(false)
     end
 
     it "returns false for a serialize-coder column wrapping a date type" do

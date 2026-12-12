@@ -37,21 +37,39 @@ module Panko::CodeGen
         model.type_for_attribute(attribute_name.to_s).is_a?(::ActiveRecord::Type::Json)
       end
 
-      # +:date+ / +:time+ are absent: their raw shapes differ from the
-      # "YYYY-MM-DD HH:MM:SS" shape {Panko::CodeGen::DateTimeFormat} splices.
-      DATETIME_TYPES = %i[datetime timestamptz].freeze
+      # Exact built-in classes, never +is_a?+: a subclass may override +deserialize+, and
+      # the fast path splices the raw database String without calling it. Wrapper types
+      # (serialized, encrypted, PG arrays) are other classes, so they fail too.
+      DATETIME_TYPE_CLASSES = %w[
+        ActiveModel::Type::DateTime
+        ActiveRecord::Type::DateTime
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::DateTime
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Timestamp
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::TimestampWithTimeZone
+      ].freeze
 
-      # Reject wrapper types exposing +#subtype+ (serialized/array) or +#cast_type+ (encrypted).
+      DATE_TYPE_CLASSES = %w[
+        ActiveModel::Type::Date
+        ActiveRecord::Type::Date
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Date
+      ].freeze
+
+      # "YYYY-MM-DD HH:MM:SS" columns {Panko::CodeGen::DateTimeFormat} splices.
       def self.datetime_typed?(model, attribute_name)
-        type = model.type_for_attribute(attribute_name.to_s)
-        DATETIME_TYPES.include?(type.type) && !type.respond_to?(:subtype) && !type.respond_to?(:cast_type)
+        DATETIME_TYPE_CLASSES.include?(base_type(model, attribute_name).class.name)
       end
 
-      # +is_a?+ rather than +#type == :date+: wrapper types (encrypted, serialized, PG arrays)
-      # delegate +#type+ but do not inherit from +ActiveModel::Type::Date+.
+      # "YYYY-MM-DD" columns {Panko::CodeGen::DateFormat} splices.
       def self.date_typed?(model, attribute_name)
-        model.type_for_attribute(attribute_name.to_s).is_a?(::ActiveModel::Type::Date)
+        DATE_TYPE_CLASSES.include?(base_type(model, attribute_name).class.name)
       end
+
+      # Time-zone-aware datetime attributes wrap their column type in a +TimeZoneConverter+.
+      def self.base_type(model, attribute_name)
+        type = model.type_for_attribute(attribute_name.to_s)
+        type.is_a?(::ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter) ? type.__getobj__ : type
+      end
+      private_class_method :base_type
 
       # Cast values that +cast_datetime+ returns unchanged, so Hash mode may skip it.
       # +:decimal+, +:float+, +:inet+, +:cidr+ are absent: +cast_datetime+ can change their value.

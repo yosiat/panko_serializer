@@ -95,6 +95,22 @@ describe "Date serialization" do
     Panko::Config.omit_nil_attributes = original
   end
 
+  it "keeps a custom date type's deserialize" do
+    plus_one_day = Class.new(ActiveRecord::Type::Date) do
+      def deserialize(value)
+        date = super
+        date && date + 1
+      end
+    end
+    custom_model = Class.new(Foo) { attribute :born_on, plus_one_day.new }
+    stub_const("CustomDateFoo", custom_model)
+    record = CustomDateFoo.find(foo.id)
+    expected = (born_on + 1).as_json
+
+    expect(serializer_class.new.serialize(record)).to eq("name" => name, "born_on" => expected)
+    expect(Oj.load(serializer_class.new.serialize_to_json(record))).to eq("name" => name, "born_on" => expected)
+  end
+
   it "falls back cleanly for pre-1583 dates and matches generic output" do
     early = Foo.create!(name: name, born_on: Date.new(1500, 3, 15)).reload
     specialized_json = serializer_class.new.serialize_to_json(early)
