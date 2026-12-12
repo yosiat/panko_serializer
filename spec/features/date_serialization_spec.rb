@@ -73,6 +73,28 @@ describe "Date serialization" do
       .to eq("name" => name, "born_on" => nil)
   end
 
+  it "renders the date on the filtered path" do
+    expect(serializer_class.new(only: [:born_on]).serialize(foo)).to eq("born_on" => expected_born_on)
+    expect(Oj.load(serializer_class.new(only: [:born_on]).serialize_to_json(foo)))
+      .to eq("born_on" => expected_born_on)
+  end
+
+  it "omits a nil date column and keeps a set one under omit_nil_attributes" do
+    original = Panko::Config.omit_nil_attributes
+    Panko::Config.omit_nil_attributes = true
+    nil_date = Foo.create!(name: name).reload
+
+    [{}, {only: [:name, :born_on]}].each do |options|
+      expect(serializer_class.new(options).serialize(nil_date)).to eq("name" => name)
+      expect(Oj.load(serializer_class.new(options).serialize_to_json(nil_date))).to eq("name" => name)
+      expect(serializer_class.new(options).serialize(foo)).to eq("name" => name, "born_on" => expected_born_on)
+      expect(Oj.load(serializer_class.new(options).serialize_to_json(foo)))
+        .to eq("name" => name, "born_on" => expected_born_on)
+    end
+  ensure
+    Panko::Config.omit_nil_attributes = original
+  end
+
   it "falls back cleanly for pre-1583 dates and matches generic output" do
     early = Foo.create!(name: name, born_on: Date.new(1500, 3, 15)).reload
     specialized_json = serializer_class.new.serialize_to_json(early)
