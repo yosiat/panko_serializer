@@ -192,4 +192,39 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.plain_typed?(model, :title)).to be(false)
     end
   end
+
+  describe ".datetime_typed?" do
+    it "returns true for a datetime attribute" do
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, :datetime
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(true)
+    end
+
+    it "returns true through the time-zone-aware attribute wrapper" do
+      converter = ::ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter.new(::ActiveRecord::Type::DateTime.new)
+      stub_model = Class.new do
+        define_singleton_method(:type_for_attribute) { |_name| converter }
+      end
+      expect(described_class.datetime_typed?(stub_model, :title)).to be(true)
+    end
+
+    it "returns false for a date attribute" do
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, :date
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(false)
+    end
+
+    it "returns false for a custom subclass, which may override #deserialize" do
+      custom = Class.new(::ActiveRecord::Type::DateTime)
+      model = Class.new(::ActiveRecord::Base) do
+        self.table_name = "posts"
+        attribute :title, custom.new
+      end
+      expect(described_class.datetime_typed?(model, :title)).to be(false)
+    end
+  end
 end

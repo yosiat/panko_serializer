@@ -72,4 +72,20 @@ describe "Datetime serialization" do
     expect(Oj.load(serializer_class.new.serialize_to_json(unsaved)))
       .to eq("name" => name, "created_at" => nil)
   end
+
+  it "keeps a custom datetime type's deserialize" do
+    plus_one_hour = Class.new(ActiveRecord::Type::DateTime) do
+      def deserialize(value)
+        time = super
+        time && time + 3600
+      end
+    end
+    stub_const("CustomDatetimeFoo", Class.new(Foo) { attribute :created_at, plus_one_hour.new })
+    record = CustomDatetimeFoo.find(foo.id)
+    expected = record.created_at.as_json
+
+    expect(record.created_at).to eq(foo.created_at + 3600)
+    expect(serializer_class.new.serialize(record)).to eq("name" => name, "created_at" => expected)
+    expect(Oj.load(serializer_class.new.serialize_to_json(record))).to eq("name" => name, "created_at" => expected)
+  end
 end
