@@ -40,20 +40,22 @@ class NestedCompositionAuthorSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["name"] = Panko::CodeGen.cast_datetime(record["name"])
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["name"] = Panko::CodeGen.cast_datetime(record.name)
       end
       result
@@ -105,20 +107,22 @@ class NestedCompositionCommentSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["body"] = Panko::CodeGen.cast_datetime(record["body"])
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["body"] = Panko::CodeGen.cast_datetime(record.body)
       end
       result
@@ -173,11 +177,12 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         if @cb_if_0.call(record, context)
           value = record["author"]
           result["author"] = if value.nil?
@@ -192,7 +197,7 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
           end
         end
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         child_filter = filters.child(:comments, NestedCompositionCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
           result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
@@ -202,11 +207,12 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         if @cb_if_0.call(record, context)
           value = record.author
           result["author"] = if value.nil?
@@ -221,7 +227,7 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
           end
         end
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         child_filter = filters.child(:comments, NestedCompositionCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
           result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }

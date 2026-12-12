@@ -100,7 +100,7 @@ module Panko::CodeGen
       # +cast:+ exists to match {HashSink#attribute} and is ignored: Oj's +:rails+ mode formats
       # JSON values.
       def attribute(attribute, read_expr, config, index, builder, cast: true)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent do
           push_attribute(read_expr, GeneratedNames.string_literal(attribute.name), config, builder)
         end
@@ -119,7 +119,7 @@ module Panko::CodeGen
 
       # +equal?+, not +==+, so an object that overrides +==+ cannot match +SKIP+.
       def method_attribute(method_attribute, position, config, index, builder)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent do
           builder.line "value = #{method_attribute_call_expression(method_attribute, position)}"
           builder.line "unless value.equal?(Panko::CodeGen::SKIP)"
@@ -133,7 +133,7 @@ module Panko::CodeGen
 
       def association(association, position, source_read_expr, config, index, builder)
         key_lit = GeneratedNames.string_literal(association.name)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent do
           with_if_guard(association, position, builder) do
             case association.kind
@@ -246,7 +246,7 @@ module Panko::CodeGen
         end
         source_lit = GeneratedNames.string_literal(attribute.source)
         key_lit = GeneratedNames.string_literal(attribute.name)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent do
           builder.line %(raw = record.read_attribute_before_type_cast(#{source_lit}))
           # A frozen raw (database bytes after the first validation) skips the ownership check.
@@ -269,7 +269,7 @@ module Panko::CodeGen
 
       def datetime_column_attribute(attribute, config, index, builder)
         source_lit = GeneratedNames.string_literal(attribute.source)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent do
           builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
           push_attribute("value || record._read_attribute(#{source_lit})", GeneratedNames.string_literal(attribute.name), config, builder)

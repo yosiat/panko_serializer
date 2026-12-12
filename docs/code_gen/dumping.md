@@ -87,11 +87,12 @@ class NestedCompositionPostSerializer_JSON < Fixtures::BaseSerializer
     if record.is_a?(Hash)
       # ...
     else
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record.id, "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         if @cb_if_author.call(record, context)
           value = record.author
           # ...

@@ -11,16 +11,22 @@ module Panko
 
       def runtime_filters(serializer_class, context, scope, only, except)
         if serializer_class.respond_to?(:filters_for)
-          overrides = serializer_class.filters_for(context, scope) || {}
-          only = overrides.fetch(:only, only)
-          except = overrides.fetch(:except, except)
+          overrides = serializer_class.filters_for(context, scope)
+          if overrides
+            only = overrides.fetch(:only, only)
+            except = overrides.fetch(:except, except)
+          end
         end
-        return nil if blank?(only) && blank?(except)
-        FilterAdapter.to_engine_filters(blank?(only) ? nil : only, blank?(except) ? nil : except)
+        only = nil if blank?(only)
+        except = nil if blank?(except)
+        return nil if only.nil? && except.nil?
+        FilterAdapter.to_engine_filters(only, except)
       end
 
       def blank?(filter)
-        filter.nil? || (filter.respond_to?(:empty?) && filter.empty?)
+        return true if filter.nil?
+        return filter.empty? if filter.is_a?(::Array) || filter.is_a?(::Hash)
+        filter.respond_to?(:empty?) && filter.empty?
       end
     end
   end

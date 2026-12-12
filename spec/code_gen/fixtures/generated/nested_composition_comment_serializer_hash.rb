@@ -40,20 +40,22 @@ class NestedCompositionCommentSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["body"] = Panko::CodeGen.cast_datetime(record["body"])
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["body"] = Panko::CodeGen.cast_datetime(record.body)
       end
       result

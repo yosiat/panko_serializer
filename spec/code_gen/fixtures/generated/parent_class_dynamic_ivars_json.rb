@@ -81,17 +81,18 @@ class ParentClassDynamicIvarsSerializer_JSON < ParentClassDynamicIvarsBase
     @context = context
     @scope = scope
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record["id"], "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = self.greeting
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "greeting")
         end
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_1.call
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "static")
@@ -99,17 +100,18 @@ class ParentClassDynamicIvarsSerializer_JSON < ParentClassDynamicIvarsBase
       end
       writer.pop
     else
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record.id, "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = self.greeting
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "greeting")
         end
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_1.call
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "static")

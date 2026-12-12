@@ -41,14 +41,15 @@ class ScopeThreadingCommentSerializer_Hash < Fixtures::BaseSerializer
 
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["body"] = Panko::CodeGen.cast_datetime(record["body"])
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call(record, context, scope)
         unless value.equal?(Panko::CodeGen::SKIP)
           result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
@@ -56,14 +57,15 @@ class ScopeThreadingCommentSerializer_Hash < Fixtures::BaseSerializer
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         result["body"] = Panko::CodeGen.cast_datetime(record.body)
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call(record, context, scope)
         unless value.equal?(Panko::CodeGen::SKIP)
           result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)

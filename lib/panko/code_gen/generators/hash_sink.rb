@@ -90,7 +90,7 @@ module Panko::CodeGen
       # +cast: false+ skips +cast_datetime+ when the column type proves the cast would
       # return the value unchanged; the wrapper otherwise runs on every write.
       def attribute(attribute, read_expr, config, index, builder, cast: true)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent { attribute_body(attribute, read_expr, config, builder, cast: cast) }
         builder.line "end"
       end
@@ -111,13 +111,13 @@ module Panko::CodeGen
       end
 
       def method_attribute(method_attribute, position, config, index, builder)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent { emit_method_attribute_body(method_attribute, position, config, builder) }
         builder.line "end"
       end
 
       def association(association, position, source_read_expr, config, index, builder)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent { emit_association_body(association, position, source_read_expr, config, builder, filtered: true) }
         builder.line "end"
       end
@@ -367,7 +367,7 @@ module Panko::CodeGen
       # +format_raw+ returns nil for raw values it cannot format; the typed-read
       # fallback then goes through +cast_datetime+ so a Time still becomes a String.
       def datetime_column_attribute(attribute, config, index, builder)
-        builder.line "unless filters.drops?(#{index})"
+        builder.line filter_check_expr(index)
         builder.indent { datetime_column_attribute_body(attribute, config, builder) }
         builder.line "end"
       end

@@ -67,11 +67,12 @@ class StiSpecializedSerializer_JSON < Fixtures::BaseSerializer
   end
 
   def _write_one(record, writer, context, scope, filters)
+    m0 = filters.drops_mask
     writer.push_object
-    unless filters.drops?(0)
+    if (m0 & 1) == 0
       writer.push_value(record._read_attribute("vin"), "vin")
     end
-    unless filters.drops?(1)
+    if (m0 & 2) == 0
       writer.push_value(record.make, "make")
     end
     writer.pop

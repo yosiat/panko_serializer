@@ -53,17 +53,18 @@ class ParentClassDynamicIvarsSerializer_Hash < ParentClassDynamicIvarsBase
     @context = context
     @scope = scope
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record["id"])
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = self.greeting
         unless value.equal?(Panko::CodeGen::SKIP)
           result["greeting"] = Panko::CodeGen.cast_datetime(value)
         end
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_1.call
         unless value.equal?(Panko::CodeGen::SKIP)
           result["static"] = Panko::CodeGen.cast_datetime(value)
@@ -71,17 +72,18 @@ class ParentClassDynamicIvarsSerializer_Hash < ParentClassDynamicIvarsBase
       end
       result
     else
+      m0 = filters.drops_mask
       result = {}
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         result["id"] = Panko::CodeGen.cast_datetime(record.id)
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         value = self.greeting
         unless value.equal?(Panko::CodeGen::SKIP)
           result["greeting"] = Panko::CodeGen.cast_datetime(value)
         end
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_1.call
         unless value.equal?(Panko::CodeGen::SKIP)
           result["static"] = Panko::CodeGen.cast_datetime(value)

@@ -95,8 +95,16 @@ module Panko::CodeGen
         "FIELD_INDEX"
       end
 
+      def drops_masks_local
+        "_dm"
+      end
+
+      def mask_local(word_index)
+        "m#{word_index}"
+      end
+
       # Associations are keyed by Source, not output name, because nested
-      # filters are looked up by Source (+Filter::Indexed#child+).
+      # filters are looked up by Source (+Filter::Indexed::Mask#child+).
       def filter_key(field)
         field.is_a?(Association) ? field.source : field.name
       end

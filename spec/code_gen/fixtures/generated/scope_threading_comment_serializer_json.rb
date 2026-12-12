@@ -69,14 +69,15 @@ class ScopeThreadingCommentSerializer_JSON < Fixtures::BaseSerializer
 
   def _write_one(record, writer, context, scope, filters)
     if record.is_a?(Hash)
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record["id"], "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         writer.push_value(record["body"], "body")
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call(record, context, scope)
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "viewer_tag")
@@ -84,14 +85,15 @@ class ScopeThreadingCommentSerializer_JSON < Fixtures::BaseSerializer
       end
       writer.pop
     else
+      m0 = filters.drops_mask
       writer.push_object
-      unless filters.drops?(0)
+      if (m0 & 1) == 0
         writer.push_value(record.id, "id")
       end
-      unless filters.drops?(1)
+      if (m0 & 2) == 0
         writer.push_value(record.body, "body")
       end
-      unless filters.drops?(2)
+      if (m0 & 4) == 0
         value = @cb_0.call(record, context, scope)
         unless value.equal?(Panko::CodeGen::SKIP)
           writer.push_value(value, "viewer_tag")

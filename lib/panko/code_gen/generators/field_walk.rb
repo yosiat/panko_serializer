@@ -10,6 +10,7 @@ module Panko::CodeGen
       # +attribute_emit+ lets the Specialized strategy pick each Attribute's
       # read from the Model's column metadata instead of one +read_expr+ for all.
       def emit_fields(descriptor, config, field_index, builder, sink, read_expr:, attribute_emit: nil)
+        emit_mask_locals(field_index.size, builder)
         sink.open_record(builder)
         descriptor.attributes.each do |attribute|
           index = field_index.fetch(GeneratedNames.filter_key(attribute))
@@ -33,6 +34,21 @@ module Panko::CodeGen
         end
         sink.close_record(builder)
       end
+
+      def emit_mask_locals(field_count, builder)
+        bits_per_word = Filter::Indexed::BITS_PER_WORD
+        if field_count.between?(1, bits_per_word)
+          builder.line "#{GeneratedNames.mask_local(0)} = filters.drops_mask"
+        elsif field_count > bits_per_word
+          word_count = (field_count + bits_per_word - 1) / bits_per_word
+          masks_local = GeneratedNames.drops_masks_local
+          builder.line "#{masks_local} = filters.drops_masks"
+          word_count.times do |w|
+            builder.line "#{GeneratedNames.mask_local(w)} = #{masks_local}[#{w}] || 0"
+          end
+        end
+      end
+      private_class_method :emit_mask_locals
     end
   end
 end

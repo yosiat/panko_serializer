@@ -74,20 +74,21 @@ class ParentClassSpecializedSerializer_JSON < ParentClassSpecializedBase
     @object = record
     @context = context
     @scope = scope
+    m0 = filters.drops_mask
     writer.push_object
-    unless filters.drops?(0)
+    if (m0 & 1) == 0
       writer.push_value(record.id, "id")
     end
-    unless filters.drops?(1)
+    if (m0 & 2) == 0
       writer.push_value(record.name, "name")
     end
-    unless filters.drops?(2)
+    if (m0 & 4) == 0
       value = self.greeting
       unless value.equal?(Panko::CodeGen::SKIP)
         writer.push_value(value, "greeting")
       end
     end
-    unless filters.drops?(3)
+    if (m0 & 8) == 0
       value = @cb_1.call
       unless value.equal?(Panko::CodeGen::SKIP)
         writer.push_value(value, "static")

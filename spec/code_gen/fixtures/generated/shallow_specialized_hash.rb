@@ -42,29 +42,30 @@ class ShallowSpecializedSerializer_Hash < Fixtures::BaseSerializer
   end
 
   def _to_hash(record, context, scope, filters)
+    m0 = filters.drops_mask
     result = {}
-    unless filters.drops?(0)
+    if (m0 & 1) == 0
       result["id"] = Panko::CodeGen.cast_datetime(record.id)
     end
-    unless filters.drops?(1)
+    if (m0 & 2) == 0
       result["title"] = Panko::CodeGen.cast_datetime(record.title)
     end
-    unless filters.drops?(2)
+    if (m0 & 4) == 0
       result["headline"] = Panko::CodeGen.cast_datetime((record._has_attribute?("headline") ? record._read_attribute("headline") : record.headline))
     end
-    unless filters.drops?(3)
+    if (m0 & 8) == 0
       value = @cb_0.call
       unless value.equal?(Panko::CodeGen::SKIP)
         result["static"] = Panko::CodeGen.cast_datetime(value)
       end
     end
-    unless filters.drops?(4)
+    if (m0 & 16) == 0
       value = @cb_1.call(record)
       unless value.equal?(Panko::CodeGen::SKIP)
         result["hidden"] = Panko::CodeGen.cast_datetime(value)
       end
     end
-    unless filters.drops?(5)
+    if (m0 & 32) == 0
       value = @cb_2.call(record, context)
       unless value.equal?(Panko::CodeGen::SKIP)
         result["contextual"] = Panko::CodeGen.cast_datetime(value)

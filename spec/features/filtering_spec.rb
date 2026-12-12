@@ -685,4 +685,41 @@ describe "Filtering Serialization" do
         "filtered_children" => [{"name" => child.name}])
     end
   end
+
+  context "associations sharing a source" do
+    shared_child = Struct.new(:id)
+    shared_record = Struct.new(*((0...61).map { |i| :"a#{i}" } + [:child]))
+
+    let(:child_serializer) { Class.new(Panko::Serializer) { attributes :id } }
+    let(:record) { shared_record.new(*(0...61).to_a, shared_child.new(7)) }
+
+    def shared_source_serializer(attribute_names, child_serializer)
+      Class.new(Panko::Serializer) do
+        attributes(*attribute_names)
+        has_one :child, serializer: child_serializer
+        has_one :child, name: :other, serializer: child_serializer
+      end
+    end
+
+    it "keeps both associations under only: [source]" do
+      serializer = shared_source_serializer([:a0], child_serializer)
+
+      expect(serializer.new(only: [:child]).serialize(record))
+        .to eq("child" => {"id" => 7}, "other" => {"id" => 7})
+    end
+
+    it "drops both associations under except: [source]" do
+      serializer = shared_source_serializer([:a0], child_serializer)
+
+      expect(serializer.new(except: [:child]).serialize(record)).to eq("a0" => 0)
+    end
+
+    it "serializes 61 attributes plus two same-source associations within one mask word" do
+      serializer = shared_source_serializer((0...61).map { |i| :"a#{i}" }, child_serializer)
+
+      expect(Oj.load(serializer.new.serialize_to_json(record)).keys.last(2)).to eq(%w[child other])
+      expect(serializer.new(only: [:a0, :child]).serialize(record))
+        .to eq("a0" => 0, "child" => {"id" => 7}, "other" => {"id" => 7})
+    end
+  end
 end
