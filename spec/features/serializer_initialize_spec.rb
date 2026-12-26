@@ -92,7 +92,7 @@ describe "A serializer's own initialize" do
     expect(serialize_all_ways(InheritingSerializer, post)).to all(eq("label" => "Post 1"))
   end
 
-  it "passes a mutable Hash without the options given to .new" do
+  it "passes an empty Hash to an initialize that requires its options" do
     stub_const("OptionsSerializer", Class.new(Panko::Serializer) do
       attributes :seen
 
@@ -107,7 +107,41 @@ describe "A serializer's own initialize" do
       end
     end)
 
-    expect(OptionsSerializer.new({context: {a: 1}}).serialize(post)).to eq("seen" => ["_skip_init", "default"])
+    expect(OptionsSerializer.new({context: {a: 1}}).serialize(post)).to eq("seen" => ["default"])
+  end
+
+  it "runs an initialize that takes no arguments" do
+    stub_const("NoArgumentsSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize
+        super
+        @prefix = "Post"
+      end
+
+      def label
+        "#{@prefix} #{object.id}"
+      end
+    end)
+
+    expect(serialize_all_ways(NoArgumentsSerializer, post)).to all(eq("label" => "Post 1"))
+  end
+
+  it "runs an initialize that takes named keywords, with their defaults" do
+    stub_const("NamedKeywordsSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize(prefix: "Post")
+        super()
+        @prefix = prefix
+      end
+
+      def label
+        "#{@prefix} #{object.id}"
+      end
+    end)
+
+    expect(serialize_all_ways(NamedKeywordsSerializer, post)).to all(eq("label" => "Post 1"))
   end
 
   it "runs an initialize that takes only keywords" do
