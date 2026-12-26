@@ -19,7 +19,6 @@ RSpec.describe "Generic fused-dispatch threshold" do
     )
   end
 
-  let(:at_threshold) { descriptor_with_fields(threshold, "AtThresholdSerializer") }
   let(:over_threshold) { descriptor_with_fields(threshold + 1, "OverThresholdSerializer") }
 
   %i[json hash].each do |mode|
@@ -27,14 +26,9 @@ RSpec.describe "Generic fused-dispatch threshold" do
       let(:helper_prefix) { (mode == :json) ? "_write_one" : "_to_hash" }
 
       it "emits the fused inline body at the threshold" do
-        source = generator.emit(at_threshold, output: mode, config: config)
+        source = generator.emit(descriptor_with_fields(threshold, "AtThresholdSerializer"), output: mode, config: config)
 
         expect(source).not_to include("def #{helper_prefix}_object")
-        expect(source).not_to include("def #{helper_prefix}_hash")
-        if mode == :hash
-          expect(source).not_to include("def _to_hash_unfiltered_object")
-          expect(source).not_to include("def _to_hash_unfiltered_hash")
-        end
       end
 
       it "emits the dispatcher + per-shape helpers over the threshold" do

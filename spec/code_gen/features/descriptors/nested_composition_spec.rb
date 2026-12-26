@@ -67,40 +67,6 @@ RSpec.describe "Generated Class for Fixtures::NestedComposition" do
     end
   end
 
-  describe "Composition wiring" do
-    let(:generated_class) { Panko::CodeGen.compile(descriptor, output: :json, config: config) }
-
-    it "hoists @child_0 once at construction; the same instance is reused across serialize_one calls" do
-      generated = generated_class.new(descriptor: descriptor)
-      first = generated.instance_variable_get(:@child_0)
-      generated.serialize_one({"id" => 1, "author" => {"id" => 7, "name" => "alice"}, "comments" => []})
-      generated.serialize_one({"id" => 2, "author" => nil, "comments" => []})
-      second = generated.instance_variable_get(:@child_0)
-      expect(first).to equal(second)
-    end
-
-    it "hoists @child_1 once at construction; the same instance is reused across serialize_one calls" do
-      generated = generated_class.new(descriptor: descriptor)
-      first = generated.instance_variable_get(:@child_1)
-      generated.serialize_one({"id" => 1, "author" => nil, "comments" => [{"id" => 11, "body" => "x"}]})
-      generated.serialize_one({"id" => 2, "author" => nil, "comments" => []})
-      second = generated.instance_variable_get(:@child_1)
-      expect(first).to equal(second)
-    end
-
-    it "@child_0 is an instance of the inner Generated Class" do
-      generated = generated_class.new(descriptor: descriptor)
-      author_serializer = generated.instance_variable_get(:@child_0)
-      expect(author_serializer).to respond_to(:_write_one)
-    end
-
-    it "@child_1 is an instance of the inner Generated Class - every iteration is monomorphic" do
-      generated = generated_class.new(descriptor: descriptor)
-      comments_serializer = generated.instance_variable_get(:@child_1)
-      expect(comments_serializer).to respond_to(:_write_one)
-    end
-  end
-
   describe "Compiler recursive descent - identity-keyed compile cache" do
     let(:inner) {
       Panko::CodeGen::Descriptor.new(

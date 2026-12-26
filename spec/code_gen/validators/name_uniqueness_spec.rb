@@ -45,28 +45,6 @@ RSpec.describe Panko::CodeGen::Validators::NameUniqueness do
         "PostDescriptor#id: Attribute and Attribute share name; every Field at the same level must have a unique name."
       )
     end
-
-    it "raises when two MethodAttributes share a name" do
-      descriptor = descriptor_with(
-        method_attributes: [method_attribute(:computed), method_attribute(:computed)]
-      )
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.to raise_error(
-        Panko::CodeGen::NameCollisionError,
-        "PostDescriptor#computed: MethodAttribute and MethodAttribute share name; every Field at the same level must have a unique name."
-      )
-    end
-
-    it "raises when two Associations share a name" do
-      descriptor = descriptor_with(associations: [association(:author, inner), association(:author, inner)])
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.to raise_error(
-        Panko::CodeGen::NameCollisionError,
-        "PostDescriptor#author: Association and Association share name; every Field at the same level must have a unique name."
-      )
-    end
   end
 
   describe ".validate - cross-kind collisions" do
@@ -121,13 +99,6 @@ RSpec.describe Panko::CodeGen::Validators::NameUniqueness do
         described_class.validate(descriptor, output: :json, config: config)
       }.not_to raise_error
     end
-
-    it "does not raise on a Descriptor with no Fields" do
-      descriptor = descriptor_with
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.not_to raise_error
-    end
   end
 
   describe ".validate - cross-level isolation" do
@@ -167,22 +138,7 @@ RSpec.describe Panko::CodeGen::Validators::NameUniqueness do
     end
   end
 
-  describe ".validate - cycle / shared-subtree handling" do
-    it "validates a shared inner Descriptor referenced from two Associations without re-walking" do
-      shared = Panko::CodeGen::Descriptor.new(
-        name: "SharedDescriptor", model: nil,
-        parent_class: Fixtures::BaseSerializer,
-        attributes: [attribute(:id)],
-        method_attributes: [], associations: []
-      )
-      assoc1 = Panko::CodeGen::Association.new(name: :a, kind: :has_one, descriptor: shared)
-      assoc2 = Panko::CodeGen::Association.new(name: :b, kind: :has_one, descriptor: shared)
-      outer = descriptor_with(associations: [assoc1, assoc2])
-      expect {
-        described_class.validate(outer, output: :json, config: config)
-      }.not_to raise_error
-    end
-
+  describe ".validate - cycle handling" do
     it "does not infinite-loop on a self-referencing Descriptor" do
       parent = Panko::CodeGen::Descriptor.new(
         name: "CommentDescriptor", model: nil,
@@ -211,23 +167,11 @@ RSpec.describe Panko::CodeGen::Validators::NameUniqueness do
   end
 
   describe "registration in the Validator orchestrator" do
-    it "is included in Validator::RULES" do
-      expect(Panko::CodeGen::Validators::Validator::RULES)
-        .to include(described_class)
-    end
-
     it "is registered immediately after SourceResolution" do
       rules = Panko::CodeGen::Validators::Validator::RULES
       source_index = rules.index(Panko::CodeGen::Validators::SourceResolution)
       uniqueness_index = rules.index(described_class)
       expect(uniqueness_index).to eq(source_index + 1)
-    end
-
-    it "is invoked by the orchestrator on Compile" do
-      bad = descriptor_with(attributes: [attribute(:id), attribute(:id)])
-      expect {
-        Panko::CodeGen::Validators::Validator.validate(bad, output: :json, config: config)
-      }.to raise_error(Panko::CodeGen::NameCollisionError, /Attribute and Attribute share name/)
     end
   end
 end

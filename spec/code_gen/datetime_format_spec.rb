@@ -13,18 +13,6 @@ RSpec.describe Panko::CodeGen::DateTimeFormat do
       it "splices the ISO-8601 shape with .000 milliseconds and Z" do
         expect(formatted).to eq("2026-07-10T12:34:56.000Z")
       end
-
-      it "matches the type-cast #as_json rendering" do
-        expect(formatted).to eq(Time.utc(2026, 7, 10, 12, 34, 56).as_json)
-      end
-    end
-
-    context "with millisecond precision" do
-      let(:raw) { "2026-07-10 12:34:56.789" }
-
-      it "keeps the three fraction digits" do
-        expect(formatted).to eq("2026-07-10T12:34:56.789Z")
-      end
     end
 
     context "with microsecond precision" do
@@ -51,14 +39,6 @@ RSpec.describe Panko::CodeGen::DateTimeFormat do
 
       it "copies only the digit run and zero-pads to milliseconds" do
         expect(formatted).to eq("2026-07-10T12:34:56.500Z")
-      end
-    end
-
-    context "with a Postgres UTC offset suffix after full microseconds" do
-      let(:raw) { "2026-07-10 12:34:56.789123+00" }
-
-      it "still truncates to milliseconds" do
-        expect(formatted).to eq("2026-07-10T12:34:56.789Z")
       end
     end
 

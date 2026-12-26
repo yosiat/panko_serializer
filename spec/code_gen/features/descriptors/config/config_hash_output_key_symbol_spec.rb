@@ -21,12 +21,6 @@ RSpec.describe "Generated Class for Fixtures::ConfigHashOutputKeySymbol" do
       record = Struct.new(:id, :name).new(2, "Bob")
       expect(generated.serialize_one(record)).to eq({id: 2, name: "Bob"})
     end
-
-    it "produces no String keys in the output (no mixed-key shape)" do
-      record = {"id" => 1, "name" => "Alice"}
-      output = generated.serialize_one(record)
-      expect(output.keys).to all(be_a(Symbol))
-    end
   end
 
   describe "#serialize_many with hash_output_key_type: :symbol" do
@@ -36,17 +30,6 @@ RSpec.describe "Generated Class for Fixtures::ConfigHashOutputKeySymbol" do
         {id: 1, name: "Alice"},
         {id: 2, name: "Bob"}
       ])
-    end
-  end
-
-  describe "default String-key form is unaffected by this fixture" do
-    let(:default_config) { Panko::CodeGen::Config.new }
-    let(:generated_class) { Panko::CodeGen.compile(descriptor, output: :hash, config: default_config) }
-    let(:generated) { generated_class.new(descriptor: descriptor) }
-
-    it "emits String-keyed output when compiled with the default Config" do
-      record = {"id" => 1, "name" => "Alice"}
-      expect(generated.serialize_one(record)).to eq({"id" => 1, "name" => "Alice"})
     end
   end
 

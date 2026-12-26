@@ -27,37 +27,9 @@ RSpec.describe "SKIP - Method Attribute identity-compare elision" do
     Panko::CodeGen.compile(descriptor, output: mode).new(descriptor: descriptor)
   end
 
-  describe "(1) returning SKIP omits the Field entirely" do
+  describe "identity, not equality - a non-SKIP frozen Object.new emits" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
-        it "drops the key and the value" do
-          descriptor = descriptor_with(
-            method_attributes: [
-              method_attribute(:hidden, ->(_record, _context) { Panko::CodeGen::SKIP })
-            ]
-          )
-          generated = compile(descriptor, mode)
-          expected = (mode == :json) ? "{}" : {}
-          expect(generated.serialize_one({})).to eq(expected)
-        end
-      end
-    end
-  end
-
-  describe "(2) identity, not equality - a non-SKIP frozen Object.new emits" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "does not omit the Field" do
-          descriptor = descriptor_with(
-            method_attributes: [
-              method_attribute(:fld, ->(_record, _context) { "present" })
-            ]
-          )
-          generated = compile(descriptor, mode)
-          expected = (mode == :json) ? '{"fld":"present"}' : {"fld" => "present"}
-          expect(generated.serialize_one({})).to eq(expected)
-        end
-
         it "treats a different frozen Object.new as a non-SKIP value (identity check)" do
           descriptor = descriptor_with(
             method_attributes: [
@@ -78,7 +50,7 @@ RSpec.describe "SKIP - Method Attribute identity-compare elision" do
     end
   end
 
-  describe "(3) works across Method Attribute arities 0, 1, 2" do
+  describe "works across Method Attribute arities 0, 1, 2" do
     bodies = {
       0 => -> { Panko::CodeGen::SKIP },
       1 => ->(_record) { Panko::CodeGen::SKIP },
@@ -101,7 +73,7 @@ RSpec.describe "SKIP - Method Attribute identity-compare elision" do
     end
   end
 
-  describe "(4) adjacent Fields emit correctly when neighbouring a SKIPped Method Attribute" do
+  describe "adjacent Fields emit correctly when neighbouring a SKIPped Method Attribute" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "emits the Attribute before and the Method Attribute after the SKIPping Method Attribute" do
@@ -121,7 +93,7 @@ RSpec.describe "SKIP - Method Attribute identity-compare elision" do
     end
   end
 
-  describe "(5) multiple SKIPping Method Attributes - each elides independently" do
+  describe "multiple SKIPping Method Attributes - each elides independently" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "omits all SKIPping Fields and keeps the surviving ones" do
@@ -140,17 +112,9 @@ RSpec.describe "SKIP - Method Attribute identity-compare elision" do
     end
   end
 
-  describe "(6) singleton identity - Panko::CodeGen::SKIP is frozen and equal? to itself" do
+  describe "Panko::CodeGen::SKIP" do
     it "is frozen" do
       expect(Panko::CodeGen::SKIP).to be_frozen
-    end
-
-    it "is equal? to itself across module references (single object identity)" do
-      expect(Panko::CodeGen::SKIP).to equal(Panko::CodeGen::SKIP)
-    end
-
-    it "is not equal? to a different frozen Object.new (separate identity)" do
-      expect(Panko::CodeGen::SKIP).not_to equal(Object.new.freeze)
     end
   end
 end

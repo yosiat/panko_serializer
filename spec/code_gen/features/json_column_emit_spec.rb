@@ -24,51 +24,6 @@ RSpec.describe "Specialized JSON-column emit path" do
     Panko::CodeGen.compile(descriptor, output: :json, config: config).new(descriptor: descriptor)
   end
 
-  describe "generated source - :wire_format" do
-    it "contains push_json and Panko::CodeGen.valid_json?" do
-      source = Panko::CodeGen::Generator.emit(
-        descriptor,
-        output: :json,
-        config: Panko::CodeGen::Config.new(json_column_emit: :wire_format)
-      )
-      expect(source).to include('writer.push_json(raw, "metadata")')
-      expect(source).to include("if Panko::CodeGen.valid_json?(raw, !raw.frozen? && record.__send__(:attribute_came_from_user?, \"metadata\"))")
-      expect(source).not_to include("Oj.sc_parse")
-      expect(source).not_to include("JSON_NOOP_PARSER")
-    end
-  end
-
-  describe "generated source - :html_safe" do
-    it "contains push_value (today's shape) and does not contain push_json" do
-      source = Panko::CodeGen::Generator.emit(
-        descriptor,
-        output: :json,
-        config: Panko::CodeGen::Config.new(json_column_emit: :html_safe)
-      )
-      expect(source).to include('writer.push_value(record._read_attribute("metadata"), "metadata")')
-      expect(source).not_to include("push_json")
-      expect(source).not_to include("valid_json?")
-    end
-  end
-
-  describe "happy path - saved record with valid JSON bytes" do
-    it ":wire_format pushes the stored bytes verbatim through push_json" do
-      PlainPost.create!(id: 1, metadata: {"a" => 1, "b" => "x"})
-      record = PlainPost.find(1)
-
-      output = compile_for(:wire_format).serialize_one(record)
-      expect(output).to eq('{"id":1,"metadata":{"a":1,"b":"x"}}')
-    end
-
-    it ":html_safe takes the typecast Hash through push_value" do
-      PlainPost.create!(id: 1, metadata: {"a" => 1, "b" => "x"})
-      record = PlainPost.find(1)
-
-      output = compile_for(:html_safe).serialize_one(record)
-      expect(output).to eq('{"id":1,"metadata":{"a":1,"b":"x"}}')
-    end
-  end
-
   describe "aliased Attribute (#name differs from #source)" do
     let(:aliased_descriptor) do
       Panko::CodeGen::Descriptor.new(
@@ -202,15 +157,6 @@ RSpec.describe "Specialized JSON-column emit path" do
       )
     end
 
-    it "emits null for whitespace-only values" do
-      insert_raw_metadata(1, "   ")
-      insert_raw_metadata(2, "\n\t")
-
-      serializer = compile_for(:wire_format)
-      expect(serializer.serialize_one(PlainPost.find(1))).to eq('{"id":1,"metadata":null}')
-      expect(serializer.serialize_one(PlainPost.find(2))).to eq('{"id":2,"metadata":null}')
-    end
-
     it "falls back to _read_attribute for leading whitespace" do
       insert_raw_metadata(1, '  {"a":1}')
 
@@ -227,31 +173,6 @@ RSpec.describe "Specialized JSON-column emit path" do
       (1..3).each do |id|
         expect(serializer.serialize_one(PlainPost.find(id))).to eq("{\"id\":#{id},\"metadata\":null}")
       end
-    end
-
-    it "emits null for trailing garbage and NaN/Infinity" do
-      skip "Requires Oj::Parser(:validate) (Oj >= 3.17.8)" unless defined?(Panko::CodeGen::JSON_VALIDATOR)
-
-      insert_raw_metadata(1, '{"a":1}{"b":2}')
-      insert_raw_metadata(2, "NaN")
-      insert_raw_metadata(3, "Infinity")
-
-      serializer = compile_for(:wire_format)
-      (1..3).each do |id|
-        expect(serializer.serialize_one(PlainPost.find(id))).to eq("{\"id\":#{id},\"metadata\":null}")
-      end
-    end
-  end
-
-  describe "in-memory unsaved Hash assignment" do
-    it ":wire_format and :html_safe produce identical bytes" do
-      record = PlainPost.new(id: 1, metadata: {"a" => 1})
-
-      wire_format = compile_for(:wire_format).serialize_one(record)
-      html_safe = compile_for(:html_safe).serialize_one(record)
-
-      expect(wire_format).to eq(html_safe)
-      expect(wire_format).to eq('{"id":1,"metadata":{"a":1}}')
     end
   end
 

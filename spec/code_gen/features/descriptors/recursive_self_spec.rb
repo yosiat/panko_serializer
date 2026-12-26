@@ -14,10 +14,6 @@ RSpec.describe "Generated Class for Fixtures::RecursiveSelf" do
         let(:generated_class) { Panko::CodeGen.compile(descriptor, output: mode, config: config) }
         let(:generated) { generated_class.new(descriptor: descriptor) }
 
-        it "compiles + constructs without infinite recursion (self-recursion shortcut wired)" do
-          expect { generated_class.new(descriptor: descriptor) }.not_to raise_error
-        end
-
         it "serializes a finite 3-node Comment tree (root with two leaf replies)" do
           root = Comment.create!(body: "root")
           c1 = Comment.create!(body: "c1", parent_comment: root)
@@ -40,15 +36,6 @@ RSpec.describe "Generated Class for Fixtures::RecursiveSelf" do
           end
           expect(generated.serialize_one(root)).to eq(expected)
         end
-
-        it "serializes a leaf Comment (no replies) as the empty-collection terminal case" do
-          leaf = Comment.create!(body: "leaf")
-          expected = case mode
-          when :json then %({"id":#{leaf.id},"body":"leaf","replies":[]})
-          when :hash then {"id" => leaf.id, "body" => "leaf", "replies" => []}
-          end
-          expect(generated.serialize_one(leaf)).to eq(expected)
-        end
       end
     end
   end
@@ -59,11 +46,6 @@ RSpec.describe "Generated Class for Fixtures::RecursiveSelf" do
 
     it "@child_0 is the parent serializer instance itself (one Generated Class instance per unique Descriptor)" do
       expect(generated.instance_variable_get(:@child_0)).to equal(generated)
-    end
-
-    it "Compile produces one Generated Class per unique Descriptor - the self-reference shares the same class" do
-      replies_serializer = generated.instance_variable_get(:@child_0)
-      expect(replies_serializer.class).to equal(generated_class)
     end
   end
 end

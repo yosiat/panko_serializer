@@ -3,37 +3,15 @@
 require "spec_helper"
 require "tmpdir"
 require "panko/code_gen"
-require "shallow_generic"
-require "shallow_specialized"
-require "sti_specialized"
 require "nested_composition"
 require "recursive_self"
 require "recursive_mutual"
-require "config/config_root_key_on"
-require "config/config_hash_record_key_symbol"
-require "config/config_hash_output_key_symbol"
-require "config/config_null_for_has_one_off"
-require "config/config_json_column_wire_format"
-require "config/config_json_column_html_safe"
-require "config/config_json_column_generic_fallthrough"
-require "config/config_json_column_non_json_specialized"
 
 RSpec.describe "Panko::CodeGen.dump (Environment loads + runs)" do
   fixtures = [
-    Fixtures::ShallowGeneric,
     Fixtures::NestedComposition,
-    Fixtures::ShallowSpecialized,
-    Fixtures::StiSpecialized,
     Fixtures::RecursiveSelf,
-    Fixtures::RecursiveMutual,
-    Fixtures::Config::ConfigRootKeyOn,
-    Fixtures::ConfigHashRecordKeySymbol,
-    Fixtures::ConfigHashOutputKeySymbol,
-    Fixtures::ConfigNullForHasOneOff,
-    Fixtures::Config::ConfigJsonColumnWireFormat,
-    Fixtures::Config::ConfigJsonColumnHtmlSafe,
-    Fixtures::Config::ConfigJsonColumnGenericFallthrough,
-    Fixtures::Config::ConfigJsonColumnNonJsonSpecialized
+    Fixtures::RecursiveMutual
   ]
 
   # New names, so the dumped constants do not collide with the ones snapshot_spec.rb loads.

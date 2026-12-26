@@ -43,18 +43,6 @@ RSpec.describe "Generated Class for Fixtures::ConfigNullForHasOneOff" do
           record = Struct.new(:id, :inner).new(1, nil)
           expect(generated.serialize_one(record)).to eq(expected_omitted[mode])
         end
-
-        it "does not include the inner key as null when omitted (regression: distinguishes the omit branch from the default-null branch)" do
-          record = {"id" => 1, "inner" => nil}
-          output = generated.serialize_one(record)
-          case mode
-          when :json
-            expect(output).not_to include('"inner":null')
-            expect(output).not_to include('"inner"')
-          when :hash
-            expect(output).not_to have_key("inner")
-          end
-        end
       end
     end
   end

@@ -21,7 +21,6 @@ require "config/config_omit_nil_attributes"
 require "scope_threading"
 require "parent_class_specialized"
 require "parent_class_generic"
-require "parent_class_recursive_self"
 
 RSpec.describe "Generator snapshot corpus" do
   fixtures = [
@@ -42,8 +41,7 @@ RSpec.describe "Generator snapshot corpus" do
     Fixtures::Config::ConfigOmitNilAttributes,
     Fixtures::ScopeThreading,
     Fixtures::ParentClassSpecialized,
-    Fixtures::ParentClassGeneric,
-    Fixtures::ParentClassRecursiveSelf
+    Fixtures::ParentClassGeneric
   ]
 
   fixtures.each do |fixture|

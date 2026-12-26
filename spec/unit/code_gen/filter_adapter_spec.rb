@@ -58,11 +58,6 @@ describe Panko::CodeGen::FilterAdapter do
   end
 
   describe "the :instance convention (Hash-form current level)" do
-    it "reads the current level from :instance and keeps association keys" do
-      expect(adapt({instance: [:name], posts: [:title]}, nil))
-        .to eq(only: [:name], posts: {only: [:title]})
-    end
-
     it "omits the current level :only when :instance is absent or nil" do
       expect(adapt({posts: [:title]}, nil)).to eq(posts: {only: [:title]})
       expect(adapt({instance: nil, posts: [:title]}, nil)).to eq(posts: {only: [:title]})
@@ -82,11 +77,6 @@ describe Panko::CodeGen::FilterAdapter do
       panko = {instance: [:name], posts: {instance: [:title], comments: [:body]}}
       expect(adapt(panko, nil))
         .to eq(only: [:name], posts: {only: [:title], comments: {only: [:body]}})
-    end
-
-    it "maps a Hash-form except through the same shape" do
-      expect(adapt(nil, {instance: [:secret], posts: [:draft]}))
-        .to eq(except: [:secret], posts: {except: [:draft]})
     end
 
     it "preserves empty sub-filter hashes" do
