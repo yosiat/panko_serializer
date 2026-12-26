@@ -99,8 +99,8 @@ end
 When a `has_one` **Association**'s **Source** returns `nil`, **Generated Class** writes
 `"key":null` by default (configurable via `Config#null_for_missing_has_one: false` to omit).
 
-`has_many` **Associations** whose **Source** returns an empty collection emit `"key":[]`.
-No config knob for this: empty arrays are natural JSON.
+`has_many` **Associations** whose **Source** returns an empty collection emit `"key":[]`, and
+`"key":null` when it returns `nil`. No config knob for either.
 
 ## `:hash`: Ruby Hash with string keys
 
@@ -187,7 +187,7 @@ end
 ### Null **Association** handling
 
 - `has_one` returning `nil`: writes `"key" => nil` by default (configurable).
-- `has_many` returning empty: writes `"key" => []`.
+- `has_many` returning empty: writes `"key" => []`; returning `nil`: writes `"key" => nil`.
 
 ## Composition across modes
 

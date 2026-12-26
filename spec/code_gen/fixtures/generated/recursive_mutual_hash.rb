@@ -150,9 +150,9 @@ class RecursiveMutualFolderSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 4) == 0
         child_filter = filters.child(:items, RecursiveMutualItemSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["items"] = record["items"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+          result["items"] = record["items"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
         else
-          result["items"] = record["items"].map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+          result["items"] = record["items"]&.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
         end
       end
       result
@@ -168,9 +168,9 @@ class RecursiveMutualFolderSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 4) == 0
         child_filter = filters.child(:items, RecursiveMutualItemSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["items"] = record.items.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+          result["items"] = record.items&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
         else
-          result["items"] = record.items.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+          result["items"] = record.items&.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
         end
       end
       result
@@ -182,13 +182,13 @@ class RecursiveMutualFolderSerializer_Hash < Fixtures::BaseSerializer
       {
         "id" => Panko::CodeGen.cast_datetime(record["id"]),
         "name" => Panko::CodeGen.cast_datetime(record["name"]),
-        "items" => record["items"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "items" => record["items"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
       }
     else
       {
         "id" => Panko::CodeGen.cast_datetime(record.id),
         "name" => Panko::CodeGen.cast_datetime(record.name),
-        "items" => record.items.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "items" => record.items&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
       }
     end
   end

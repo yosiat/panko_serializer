@@ -78,12 +78,17 @@ class RecursiveSelfCommentSerializer_JSON < Fixtures::BaseSerializer
         writer.push_value(record["body"], "body")
       end
       if (m0 & 4) == 0
-        child_filter = filters.child(:replies, RecursiveSelfCommentSerializer_JSON::FIELD_INDEX)
-        writer.push_array("replies")
-        record["replies"].each do |element|
-          @child_0._write_one(element, writer, context, scope, child_filter)
+        value = record["replies"]
+        if value.nil?
+          writer.push_value(nil, "replies")
+        else
+          child_filter = filters.child(:replies, RecursiveSelfCommentSerializer_JSON::FIELD_INDEX)
+          writer.push_array("replies")
+          value.each do |element|
+            @child_0._write_one(element, writer, context, scope, child_filter)
+          end
+          writer.pop
         end
-        writer.pop
       end
       writer.pop
     else
@@ -96,12 +101,17 @@ class RecursiveSelfCommentSerializer_JSON < Fixtures::BaseSerializer
         writer.push_value(record.body, "body")
       end
       if (m0 & 4) == 0
-        child_filter = filters.child(:replies, RecursiveSelfCommentSerializer_JSON::FIELD_INDEX)
-        writer.push_array("replies")
-        record.replies.each do |element|
-          @child_0._write_one(element, writer, context, scope, child_filter)
+        value = record.replies
+        if value.nil?
+          writer.push_value(nil, "replies")
+        else
+          child_filter = filters.child(:replies, RecursiveSelfCommentSerializer_JSON::FIELD_INDEX)
+          writer.push_array("replies")
+          value.each do |element|
+            @child_0._write_one(element, writer, context, scope, child_filter)
+          end
+          writer.pop
         end
-        writer.pop
       end
       writer.pop
     end
