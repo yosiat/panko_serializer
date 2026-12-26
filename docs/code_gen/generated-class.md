@@ -15,7 +15,7 @@ serializer = klass.new(descriptor: my_descriptor)
 - Calls `super()` first, only in a class with a Symbol-body **Method
   Attribute** whose parent serializer has its own `initialize`. That method runs on this
   instance, so the state it sets up has to exist here. An
-  `initialize` that requires its options gets an empty Hash instead. The options given to
+  `initialize` with exactly one required argument gets an empty Hash instead. The options given to
   `.new` on the serializer do not reach it.
 - Populates ivars for every hoisted **Callable** (Method Attribute bodies, Association
   `if:` conditions).

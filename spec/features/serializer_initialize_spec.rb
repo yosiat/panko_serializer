@@ -110,6 +110,89 @@ describe "A serializer's own initialize" do
     expect(OptionsSerializer.new({context: {a: 1}}).serialize(post)).to eq("seen" => ["default"])
   end
 
+  it "passes an empty Hash when only the arguments after the options are optional" do
+    stub_const("OptionalFlagSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize(options, flag = "flag")
+        super(options)
+        @prefix = "#{options.class} #{flag}"
+      end
+
+      def label
+        "#{@prefix} #{object.id}"
+      end
+    end)
+    stub_const("OptionalKeywordSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize(options, prefix: "Post")
+        super(options)
+        @prefix = "#{options.class} #{prefix}"
+      end
+
+      def label
+        "#{@prefix} #{object.id}"
+      end
+    end)
+
+    expect(OptionalFlagSerializer.new({}).serialize(post)).to eq("label" => "Hash flag 1")
+    expect(OptionalKeywordSerializer.new({}).serialize(post)).to eq("label" => "Hash Post 1")
+  end
+
+  it "passes an empty Hash when only Panko builds the serializer" do
+    stub_const("RequiredOptionsSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize(options)
+        super
+        @prefix = "Post"
+      end
+
+      def label
+        "#{@prefix} #{object.id}"
+      end
+    end)
+    stub_const("RequiredOptionsParentSerializer", Class.new(Panko::Serializer) do
+      has_one :author, serializer: RequiredOptionsSerializer
+    end)
+
+    expect(Panko::ArraySerializer.new([post], each_serializer: RequiredOptionsSerializer).to_a)
+      .to eq([{"label" => "Post 1"}])
+    expect(RequiredOptionsParentSerializer.new.serialize(post_class.new(1, author_class.new(2))))
+      .to eq("author" => {"label" => "Post 2"})
+  end
+
+  it "raises for an initialize that needs values Panko does not have" do
+    stub_const("TwoArgumentsSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize(first, second)
+        super()
+        @prefix = "#{first} #{second}"
+      end
+
+      def label
+        @prefix
+      end
+    end)
+    stub_const("RequiredKeywordSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def initialize(prefix:)
+        super()
+        @prefix = prefix
+      end
+
+      def label
+        @prefix
+      end
+    end)
+
+    expect { TwoArgumentsSerializer.new("a", "b").serialize(post) }.to raise_error(ArgumentError)
+    expect { RequiredKeywordSerializer.new(prefix: "a").serialize(post) }.to raise_error(ArgumentError)
+  end
+
   # memo_wise prepends an initialize like this one.
   it "passes an empty Hash to a required-options initialize behind a prepended one" do
     stub_const("PrependedOptionsSerializer", Class.new(Panko::Serializer) do
