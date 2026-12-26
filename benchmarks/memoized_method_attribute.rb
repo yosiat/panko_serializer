@@ -2,8 +2,8 @@
 
 require_relative "support/benchmark"
 
-# Method attributes that memoize a per-call value in an instance variable. The pooled
-# instance must drop the memo at checkin, so each call below recomputes it once.
+# Method attributes that memoize a per-call value in an instance variable. A memo lasts
+# one call, so each call below builds a new instance and computes the memo once.
 
 class MemoAuthorPankoSerializer < Panko::Serializer
   attributes :id, :name, :tagged_name

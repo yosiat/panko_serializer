@@ -63,13 +63,6 @@ class ParentClassSpecializedSerializer_JSON < ParentClassSpecializedBase
     nil
   end
 
-  def _release
-    @object = nil
-    @context = nil
-    @scope = nil
-    nil
-  end
-
   def _write_one(record, writer, context, scope, filters)
     @object = record
     @context = context

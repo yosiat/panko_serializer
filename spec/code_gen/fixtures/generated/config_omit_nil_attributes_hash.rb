@@ -35,10 +35,6 @@ class ConfigOmitNilAttributesSerializer_Hash < Fixtures::BaseSerializer
     end
   end
 
-  def _release
-    nil
-  end
-
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
       m0 = filters.drops_mask

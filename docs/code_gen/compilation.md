@@ -253,7 +253,7 @@ in the **Generator**, no divergence between the two.
    uniqueness (`Validators::Validator`). `output` must be `:json` or `:hash`.
 2. If **Model** is set, introspect the class for specialized-path classification.
 3. Ask the **Generator** for source code for the whole tree, children before parents. Each class gets the public entries plus
-   `_write_one` (JSON mode) / `_to_hash` (Hash mode) and `_release`
+   `_write_one` (JSON mode) / `_to_hash` (Hash mode)
    (see [generated-class.md](generated-class.md)).
 4. Inject the source into a fresh anonymous class via Ruby's standard class-level source
    injection API, with a synthetic path for backtraces. See [code-generation.md](code-generation.md).

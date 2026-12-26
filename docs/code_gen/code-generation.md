@@ -226,9 +226,8 @@ safe for self-recursion without per-call snapshot/restore guards: any shape that
 shares a dispatcher across recursion depths would clobber `@object` mid-walk in ways the
 user method can't recover from.
 
-The checkin-side counterpart of these writes is `_release`, which nils the three ivars
-before a pooled instance goes back on its stack: see
-[generated-class.md](generated-class.md).
+The Panko seam never reuses an instance that gets these writes, so nothing has to clear them:
+see [generated-class.md](generated-class.md#instance-lifecycle).
 
 ## Association variants and the guarded twin
 

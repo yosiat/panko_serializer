@@ -40,8 +40,8 @@ describe "Serializer instance pooling" do
     expect(pooled_stack(serializer_class).size).to eq(1)
   end
 
-  it "releases per-record state at checkin - a pooled instance holds no record" do
-    stub_const("PooledMethodFooSerializer", Class.new(Panko::Serializer) do
+  it "keeps no instance of a serializer with a method attribute" do
+    stub_const("MethodFooSerializer", Class.new(Panko::Serializer) do
       attributes :name, :shouted_name
 
       def shouted_name
@@ -49,18 +49,36 @@ describe "Serializer instance pooling" do
       end
     end)
 
-    PooledMethodFooSerializer.new.serialize_to_json(foo)
+    MethodFooSerializer.new.serialize_to_json(foo)
 
-    expect(pooled_stack(PooledMethodFooSerializer).last.object).to be_nil
+    expect(pooled_stack(MethodFooSerializer)).to be_empty
   end
 
-  it "builds a second instance for a reentrant serialize instead of corrupting the first" do
+  it "keeps no instance when only a nested serializer has a method attribute" do
+    stub_const("MethodLeafSerializer", Class.new(Panko::Serializer) do
+      attributes :label
+
+      def label = "leaf"
+    end)
+    stub_const("MiddleSerializer", Class.new(Panko::Serializer) do
+      has_one :leaf, serializer: MethodLeafSerializer
+    end)
+    stub_const("RootSerializer", Class.new(Panko::Serializer) do
+      has_many :middles, serializer: MiddleSerializer
+    end)
+
+    json = RootSerializer.new.serialize_to_json({"middles" => [{"leaf" => {}}]})
+
+    expect(Oj.load(json)).to eq("middles" => [{"leaf" => {"label" => "leaf"}}])
+    expect(Panko::CodeGen::SerializerCache.instance_pool(RootSerializer, :json).stack).to be_empty
+  end
+
+  it "gives a reentrant serialize its own instance when a method attribute reenters" do
     reentrant_output = nil
     stub_const("ReentrantFooSerializer", Class.new(Panko::Serializer) do
       attributes :name, :nested
 
       define_method(:nested) do
-        # Reenters the same serializer class and mode mid-emit; the pool must hand out a separate instance.
         reentrant_output = Oj.load(ReentrantFooSerializer.new(except: [:nested]).serialize_to_json(object))
         object.name
       end
@@ -70,23 +88,39 @@ describe "Serializer instance pooling" do
 
     expect(result).to eq("name" => name, "nested" => name)
     expect(reentrant_output).to eq("name" => name)
-    expect(pooled_stack(ReentrantFooSerializer).size).to eq(2)
+  end
+
+  it "builds a second pooled instance when an if: guard reenters the same serializer" do
+    plain = serializer_class
+    inner = foo
+    outer = other_foo
+    stub_const("GuardedFooSerializer", Class.new(plain) do
+      has_one :itself, serializer: plain, if: ->(record, _context) {
+        GuardedFooSerializer.new.serialize_to_json(inner) if record.equal?(outer)
+        false
+      }
+    end)
+
+    result = Oj.load(GuardedFooSerializer.new.serialize_to_json(outer))
+
+    expect(result).to eq("name" => other_name, "address" => address)
+    expect(pooled_stack(GuardedFooSerializer).size).to eq(2)
   end
 
   it "returns the instance to the pool when serialization raises" do
-    stub_const("RaisingFooSerializer", Class.new(Panko::Serializer) do
-      attributes :name, :boom
-
-      def boom
-        raise "mid-serialize failure"
-      end
+    stub_const("RaisingFooSerializer", Class.new(serializer_class) do
+      has_one :itself, serializer: PooledFooSerializer, if: ->(_record, context) {
+        raise "mid-serialize failure" if context
+        false
+      }
     end)
 
-    expect { RaisingFooSerializer.new.serialize_to_json(foo) }.to raise_error(RuntimeError, /mid-serialize/)
+    expect { RaisingFooSerializer.new(context: :raise).serialize_to_json(foo) }
+      .to raise_error(RuntimeError, /mid-serialize/)
 
     expect(pooled_stack(RaisingFooSerializer).size).to eq(1)
-    recovered = Oj.load(RaisingFooSerializer.new(except: [:boom]).serialize_to_json(foo))
-    expect(recovered).to eq("name" => name)
+    recovered = Oj.load(RaisingFooSerializer.new.serialize_to_json(foo))
+    expect(recovered).to eq("name" => name, "address" => address)
   end
 
   it "honors a filters_for defined after the class has already serialized" do

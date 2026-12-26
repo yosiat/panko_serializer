@@ -62,10 +62,6 @@ class ScopeThreadingAuthorSerializer_JSON < Fixtures::BaseSerializer
     nil
   end
 
-  def _release
-    nil
-  end
-
   def _write_one(record, writer, context, scope, filters)
     if record.is_a?(Hash)
       m0 = filters.drops_mask
@@ -141,10 +137,6 @@ class ScopeThreadingCommentSerializer_JSON < Fixtures::BaseSerializer
     writer.push_array(key)
     records.each { |r| _write_one(r, writer, context, scope, filters) }
     writer.pop
-    nil
-  end
-
-  def _release
     nil
   end
 
@@ -239,10 +231,6 @@ class ScopeThreadingPostSerializer_JSON < Fixtures::BaseSerializer
     writer.push_array(key)
     records.each { |r| _write_one(r, writer, context, scope, filters) }
     writer.pop
-    nil
-  end
-
-  def _release
     nil
   end
 

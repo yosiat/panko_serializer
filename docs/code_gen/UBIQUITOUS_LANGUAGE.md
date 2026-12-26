@@ -52,7 +52,7 @@ The vocabulary for this codebase. Use these terms precisely; avoid the listed sy
 | **Composition**       | The architectural choice for nested Associations: each Descriptor compiles to its own Generated Class; parents hold nested Generated Class instances as ivars and call them. Contrast with **Inlining** (rejected). | Delegation                       |
 | **Environment**       | The Descriptor passed to a dumped Generated Class at instantiation, from which callables and nested Generated Classes are resolved. | Context (overloaded, don't)     |
 | **Variant**           | A **Specialized path** Generated Class compiled by Panko for one record class (`guarded_model: true`), kept in the serializer's variant map. Also: an `Association#variants` child body, one per record class behind one association. | Specialization, subclass        |
-| **InstancePool**      | Fiber-local stack of Generated Class instances for one (serializer class, Output Mode, record class). The serialize seam pops one, calls `_release` on checkin. | Cache, pool (alone)              |
+| **InstancePool**      | Fiber-local stack of Generated Class instances for one (serializer class, Output Mode, record class). The serialize seam pops one and pushes it back. A tree with a Symbol-body Method Attribute is never kept: each call builds a new instance. | Cache, pool (alone)              |
 | **Panko**             | The host gem; `Panko::CodeGen` is its internal engine. Its public DSL emits Descriptors as its intermediate representation. | Consumer, host                   |
 
 ## Relationships

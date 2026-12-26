@@ -25,7 +25,8 @@ engine. It is the **only** engine behind every `serialize` /
   records, POROs, compile failures, and classes past
   `Panko::Config.auto_specialization.capacity` pin to the generic base pool.
   Each variant checks a Generated Class instance out of a fiber-local
-  `InstancePool` around the call, releasing per-record state at checkin.
+  `InstancePool` around the call; a tree with a method attribute gets a new
+  instance per call instead, because user methods can leave state on it.
   `Panko::CodeGen::Runtime` only supplies `runtime_filters`
   (`only`/`except`/`filters_for` → engine `Filter` via `FilterAdapter`).
 - There is no C extension: no `ext/` directory and nothing to compile.

@@ -36,10 +36,6 @@ class RecursiveMutualItemSerializer_Hash < Fixtures::BaseSerializer
     end
   end
 
-  def _release
-    nil
-  end
-
   def _to_hash(record, context, scope, filters)
     if record.is_a?(Hash)
       m0 = filters.drops_mask
@@ -131,10 +127,6 @@ class RecursiveMutualFolderSerializer_Hash < Fixtures::BaseSerializer
       filters = Panko::CodeGen::Filter.wrap(filters, FIELD_INDEX)
       records.map { |r| _to_hash(r, context, scope, filters) }
     end
-  end
-
-  def _release
-    nil
   end
 
   def _to_hash(record, context, scope, filters)
