@@ -102,9 +102,12 @@ module Panko::CodeGen
       end
 
       # The caller's options are not known here, so +initialize+ gets no arguments. Only one that
-      # requires its options gets an empty Hash.
+      # requires its options gets an empty Hash. A prepended module that forwards everything, such
+      # as memo_wise, hides that, so look past it to the method it forwards to.
       def parent_initialize_call(descriptor)
-        (descriptor.parent_class.instance_method(:initialize).arity == 1) ? "super({})" : "super()"
+        initializer = descriptor.parent_class.instance_method(:initialize)
+        initializer = initializer.super_method while initializer.arity == -1 && !initializer.owner.is_a?(Class)
+        (initializer.arity == 1) ? "super({})" : "super()"
       end
 
       # The cache is passed only when both ends are cyclic: a child outside

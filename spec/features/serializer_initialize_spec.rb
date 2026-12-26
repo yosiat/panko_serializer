@@ -110,6 +110,32 @@ describe "A serializer's own initialize" do
     expect(OptionsSerializer.new({context: {a: 1}}).serialize(post)).to eq("seen" => ["default"])
   end
 
+  # memo_wise prepends an initialize like this one.
+  it "passes an empty Hash to a required-options initialize behind a prepended one" do
+    stub_const("PrependedOptionsSerializer", Class.new(Panko::Serializer) do
+      prepend(Module.new do
+        def initialize(...)
+          @memo = {}
+          super
+        end
+      end)
+
+      attributes :label
+
+      def initialize(options)
+        super
+        @prefix = "Post"
+      end
+
+      def label
+        @memo[:label] ||= "#{@prefix} #{object.id}"
+      end
+    end)
+
+    expect(PrependedOptionsSerializer.new({}).serialize(post)).to eq("label" => "Post 1")
+    expect(PrependedOptionsSerializer.new({}).serialize(post_class.new(2))).to eq("label" => "Post 2")
+  end
+
   it "runs an initialize that takes no arguments" do
     stub_const("NoArgumentsSerializer", Class.new(Panko::Serializer) do
       attributes :label
