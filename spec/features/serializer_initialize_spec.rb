@@ -245,8 +245,8 @@ describe "A serializer's own initialize" do
       ))
     end
 
-    it "runs on a recursive serializer" do
-      stub_const("RecursiveNodeSerializer", Class.new(Panko::Serializer) do
+    it "runs on a child serializer of the same class" do
+      stub_const("NodeSerializer", Class.new(Panko::Serializer) do
         attributes :label
 
         def initialize(options = {})
@@ -258,10 +258,10 @@ describe "A serializer's own initialize" do
           "#{@prefix} #{object.id}"
         end
       end)
-      RecursiveNodeSerializer.has_one :author, serializer: RecursiveNodeSerializer
+      NodeSerializer.has_one :author, serializer: NodeSerializer
       record = post_class.new(1, post_class.new(2))
 
-      expect(serialize_all_ways(RecursiveNodeSerializer, record)).to all(include(
+      expect(serialize_all_ways(NodeSerializer, record)).to all(include(
         "label" => "Node 1",
         "author" => include("label" => "Node 2")
       ))
