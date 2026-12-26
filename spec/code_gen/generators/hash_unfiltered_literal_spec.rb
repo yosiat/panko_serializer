@@ -72,7 +72,7 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       expect(unfiltered_body).not_to include("filters.drops?")
       expect(unfiltered_body).not_to include("child_filter")
       expect(unfiltered_body).to include('((value = record["author"]).nil? ? nil : @child_0._to_hash_unfiltered(value, context, scope))')
-      expect(unfiltered_body).to include('record["tags"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }')
+      expect(unfiltered_body).to include('record["tags"]&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }')
     end
 
     it "does not alter JsonSink output" do

@@ -220,7 +220,7 @@ module Panko::CodeGen
         when :has_one
           "#{key_lit} => ((value = #{source_read_expr}).nil? ? nil : #{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope))"
         when :has_many
-          "#{key_lit} => #{source_read_expr}.map { |element| #{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope) }"
+          "#{key_lit} => #{source_read_expr}&.map { |element| #{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope) }"
         end
       end
 
@@ -354,10 +354,10 @@ module Panko::CodeGen
 
       def has_many_assign(association, position, source_read_expr, key_lit, builder, &call_for)
         if association.variants.empty?
-          builder.line "result[#{key_lit}] = #{source_read_expr}.map { |element| #{call_for.call(GeneratedNames.serializer_ivar(position))} }"
+          builder.line "result[#{key_lit}] = #{source_read_expr}&.map { |element| #{call_for.call(GeneratedNames.serializer_ivar(position))} }"
           return
         end
-        builder.line "result[#{key_lit}] = #{source_read_expr}.map do |element|"
+        builder.line "result[#{key_lit}] = #{source_read_expr}&.map do |element|"
         builder.indent do
           child_write(association, position, "element", builder, &call_for)
         end

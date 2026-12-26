@@ -225,16 +225,23 @@ module Panko::CodeGen
       end
 
       def has_many(association, position, source_read_expr, key_lit, builder)
-        builder.line "child_filter = #{child_filter_expr(association)}"
-        builder.line "writer.push_array(#{key_lit})"
-        builder.line "#{source_read_expr}.each do |element|"
+        builder.line "value = #{source_read_expr}"
+        builder.line "if value.nil?"
+        builder.indent { builder.line "writer.push_value(nil, #{key_lit})" }
+        builder.line "else"
         builder.indent do
-          child_write(association, position, "element", builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.write_one}(element, writer, context, scope, child_filter)"
+          builder.line "child_filter = #{child_filter_expr(association)}"
+          builder.line "writer.push_array(#{key_lit})"
+          builder.line "value.each do |element|"
+          builder.indent do
+            child_write(association, position, "element", builder) do |ivar|
+              "#{ivar}.#{GeneratedNames.write_one}(element, writer, context, scope, child_filter)"
+            end
           end
+          builder.line "end"
+          builder.line "writer.pop"
         end
         builder.line "end"
-        builder.line "writer.pop"
       end
 
       # Raw column bytes are pushed only after strict validation accepts them; anything else

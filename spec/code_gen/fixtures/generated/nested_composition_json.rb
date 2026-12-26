@@ -238,12 +238,17 @@ class NestedCompositionPostSerializer_JSON < Fixtures::BaseSerializer
         end
       end
       if (m0 & 4) == 0
-        child_filter = filters.child(:comments, NestedCompositionCommentSerializer_JSON::FIELD_INDEX)
-        writer.push_array("comments")
-        record["comments"].each do |element|
-          @child_1._write_one(element, writer, context, scope, child_filter)
+        value = record["comments"]
+        if value.nil?
+          writer.push_value(nil, "comments")
+        else
+          child_filter = filters.child(:comments, NestedCompositionCommentSerializer_JSON::FIELD_INDEX)
+          writer.push_array("comments")
+          value.each do |element|
+            @child_1._write_one(element, writer, context, scope, child_filter)
+          end
+          writer.pop
         end
-        writer.pop
       end
       writer.pop
     else
@@ -264,12 +269,17 @@ class NestedCompositionPostSerializer_JSON < Fixtures::BaseSerializer
         end
       end
       if (m0 & 4) == 0
-        child_filter = filters.child(:comments, NestedCompositionCommentSerializer_JSON::FIELD_INDEX)
-        writer.push_array("comments")
-        record.comments.each do |element|
-          @child_1._write_one(element, writer, context, scope, child_filter)
+        value = record.comments
+        if value.nil?
+          writer.push_value(nil, "comments")
+        else
+          child_filter = filters.child(:comments, NestedCompositionCommentSerializer_JSON::FIELD_INDEX)
+          writer.push_array("comments")
+          value.each do |element|
+            @child_1._write_one(element, writer, context, scope, child_filter)
+          end
+          writer.pop
         end
-        writer.pop
       end
       writer.pop
     end

@@ -51,9 +51,9 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       if (m0 & 8) == 0
         child_filter = filters.child(:replies, ParentClassRecursiveSelfCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["replies"] = record["replies"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+          result["replies"] = record["replies"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
         else
-          result["replies"] = record["replies"].map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+          result["replies"] = record["replies"]&.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
         end
       end
       if (m0 & 4) == 0
@@ -75,9 +75,9 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       if (m0 & 8) == 0
         child_filter = filters.child(:replies, ParentClassRecursiveSelfCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["replies"] = record.replies.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+          result["replies"] = record.replies&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
         else
-          result["replies"] = record.replies.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+          result["replies"] = record.replies&.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
         end
       end
       if (m0 & 4) == 0
@@ -98,7 +98,7 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       result = {
         "id" => Panko::CodeGen.cast_datetime(record["id"]),
         "body" => Panko::CodeGen.cast_datetime(record["body"]),
-        "replies" => record["replies"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "replies" => record["replies"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
       }
       value = self.viewer_tag
       unless value.equal?(Panko::CodeGen::SKIP)
@@ -109,7 +109,7 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       result = {
         "id" => Panko::CodeGen.cast_datetime(record.id),
         "body" => Panko::CodeGen.cast_datetime(record.body),
-        "replies" => record.replies.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "replies" => record.replies&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
       }
       value = self.viewer_tag
       unless value.equal?(Panko::CodeGen::SKIP)

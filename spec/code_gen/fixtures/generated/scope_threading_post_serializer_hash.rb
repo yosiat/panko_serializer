@@ -67,9 +67,9 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 16) == 0
         child_filter = filters.child(:comments, ScopeThreadingCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+          result["comments"] = record["comments"]&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
         else
-          result["comments"] = record["comments"].map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+          result["comments"] = record["comments"]&.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
         end
       end
       if (m0 & 2) == 0
@@ -109,9 +109,9 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 16) == 0
         child_filter = filters.child(:comments, ScopeThreadingCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+          result["comments"] = record.comments&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
         else
-          result["comments"] = record.comments.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+          result["comments"] = record.comments&.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
         end
       end
       if (m0 & 2) == 0
@@ -143,7 +143,7 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
           @child_0._to_hash_unfiltered(value, context, scope)
         end
       end
-      result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      result["comments"] = record["comments"]&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
       value = @cb_0.call(record, context)
       unless value.equal?(Panko::CodeGen::SKIP)
         result["legacy_label"] = Panko::CodeGen.cast_datetime(value)
@@ -165,7 +165,7 @@ class ScopeThreadingPostSerializer_Hash < Fixtures::BaseSerializer
           @child_0._to_hash_unfiltered(value, context, scope)
         end
       end
-      result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      result["comments"] = record.comments&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
       value = @cb_0.call(record, context)
       unless value.equal?(Panko::CodeGen::SKIP)
         result["legacy_label"] = Panko::CodeGen.cast_datetime(value)

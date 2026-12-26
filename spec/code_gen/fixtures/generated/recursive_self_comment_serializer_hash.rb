@@ -48,9 +48,9 @@ class RecursiveSelfCommentSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 4) == 0
         child_filter = filters.child(:replies, RecursiveSelfCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["replies"] = record["replies"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+          result["replies"] = record["replies"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
         else
-          result["replies"] = record["replies"].map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+          result["replies"] = record["replies"]&.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
         end
       end
       result
@@ -66,9 +66,9 @@ class RecursiveSelfCommentSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 4) == 0
         child_filter = filters.child(:replies, RecursiveSelfCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["replies"] = record.replies.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+          result["replies"] = record.replies&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
         else
-          result["replies"] = record.replies.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
+          result["replies"] = record.replies&.map { |element| @child_0._to_hash(element, context, scope, child_filter) }
         end
       end
       result
@@ -80,13 +80,13 @@ class RecursiveSelfCommentSerializer_Hash < Fixtures::BaseSerializer
       {
         "id" => Panko::CodeGen.cast_datetime(record["id"]),
         "body" => Panko::CodeGen.cast_datetime(record["body"]),
-        "replies" => record["replies"].map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "replies" => record["replies"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
       }
     else
       {
         "id" => Panko::CodeGen.cast_datetime(record.id),
         "body" => Panko::CodeGen.cast_datetime(record.body),
-        "replies" => record.replies.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "replies" => record.replies&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
       }
     end
   end

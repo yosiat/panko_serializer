@@ -47,7 +47,7 @@ engine. It is the **only** engine behind every `serialize` /
 ## Toolchain
 
 - **Ruby ≥ 3.4** (bumped from Panko's old 3.1 to match the engine). CI targets
-  `[3.4, 4.0]`.
+  `[3.4, 4.0, 4.1]`.
 - **Appraisal** drives the Rails matrix via `gemfiles/{7.2.0,8.0.0,8.1.0}.gemfile`.
   Panko's *default* `Gemfile` carries **no `activerecord`**, so tests run under an
   appraisal gemfile.

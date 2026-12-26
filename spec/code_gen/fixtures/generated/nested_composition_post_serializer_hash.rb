@@ -65,9 +65,9 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 4) == 0
         child_filter = filters.child(:comments, NestedCompositionCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+          result["comments"] = record["comments"]&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
         else
-          result["comments"] = record["comments"].map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+          result["comments"] = record["comments"]&.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
         end
       end
       result
@@ -95,9 +95,9 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
       if (m0 & 4) == 0
         child_filter = filters.child(:comments, NestedCompositionCommentSerializer_Hash::FIELD_INDEX)
         if child_filter.equal?(Panko::CodeGen::Filter::None)
-          result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+          result["comments"] = record.comments&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
         else
-          result["comments"] = record.comments.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
+          result["comments"] = record.comments&.map { |element| @child_1._to_hash(element, context, scope, child_filter) }
         end
       end
       result
@@ -117,7 +117,7 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
           @child_0._to_hash_unfiltered(value, context, scope)
         end
       end
-      result["comments"] = record["comments"].map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      result["comments"] = record["comments"]&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
       result
     else
       result = {
@@ -131,7 +131,7 @@ class NestedCompositionPostSerializer_Hash < Fixtures::BaseSerializer
           @child_0._to_hash_unfiltered(value, context, scope)
         end
       end
-      result["comments"] = record.comments.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
+      result["comments"] = record.comments&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }
       result
     end
   end
