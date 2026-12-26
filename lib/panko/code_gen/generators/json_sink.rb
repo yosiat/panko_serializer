@@ -93,6 +93,11 @@ module Panko::CodeGen
         builder.line "writer.push_object"
       end
 
+      def open_record_with_attributes(_descriptor, _config, _field_index, builder, read_expr:, ar_model:)
+        open_record(builder)
+        yield
+      end
+
       def close_record(builder)
         builder.line "writer.pop"
       end

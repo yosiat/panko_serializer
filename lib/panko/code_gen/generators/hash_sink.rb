@@ -5,6 +5,10 @@ module Panko::CodeGen
     # Values go through +Panko::CodeGen.cast_datetime+ so Hash mode matches what
     # Oj's +:rails+ mode does to them in JSON mode.
     class HashSink < Sink
+      # Attribute counts for which a filtered record can start from a literal. Measured on Ruby 4.1:
+      # with 3 attributes adding the keys is faster, and above 8 ZJIT gains nothing.
+      FILTERED_LITERAL_ATTRIBUTES = (4..8)
+
       def output
         :hash
       end
@@ -83,6 +87,38 @@ module Panko::CodeGen
         builder.line "result = {}"
       end
 
+      # On Ruby 4.1 a Hash grows by reallocating, so adding keys one by one costs more than a literal.
+      # A dropped key is deleted from the literal, which pays off only while at most one is dropped:
+      # +dropped & (dropped - 1)+ is 0 for no bit or one bit.
+      def open_record_with_attributes(descriptor, config, field_index, builder, read_expr:, ar_model:)
+        unless filtered_literal?(descriptor, config)
+          open_record(builder)
+          yield
+          return
+        end
+
+        checks = descriptor.attributes.map { |attribute| 1 << field_index.fetch(GeneratedNames.filter_key(attribute)) }
+        mask = GeneratedNames.mask_local(0)
+        builder.line "dropped = #{mask} & #{checks.reduce(:|)}"
+        builder.line "if (dropped & (dropped - 1)) == 0"
+        builder.indent do
+          entries = descriptor.attributes.zip(checks).map do |attribute, bit|
+            "#{key_literal(attribute.name, config)} => " \
+              "((#{mask} & #{bit}) == 0 ? #{prefix_attribute_value(attribute, config, read_expr, ar_model)} : nil)"
+          end
+          emit_prefix_hash(entries, true, builder)
+          descriptor.attributes.zip(checks) do |attribute, bit|
+            builder.line "result.delete(#{key_literal(attribute.name, config)}) if (#{mask} & #{bit}) != 0"
+          end
+        end
+        builder.line "else"
+        builder.indent do
+          open_record(builder)
+          yield
+        end
+        builder.line "end"
+      end
+
       def close_record(builder)
         builder.line "result"
       end
@@ -159,6 +195,12 @@ module Panko::CodeGen
 
       private
 
+      # Under omit_nil_attributes a nil attribute writes no key, so no attribute fits a literal.
+      # Attributes hold the lowest filter indexes, so this few always sit in the first mask word.
+      def filtered_literal?(descriptor, config)
+        !config.omit_nil_attributes && FILTERED_LITERAL_ATTRIBUTES.cover?(descriptor.attributes.size)
+      end
+
       def emit_serialize_branch(builder, unfiltered_expr, filtered_expr, assign_result:)
         prefix = assign_result ? "result = " : ""
         builder.line "#{prefix}if filters.nil? || filters.empty?"
@@ -208,16 +250,18 @@ module Panko::CodeGen
       end
 
       def prefix_attribute_entry(attribute, config, read_expr, ar_model)
-        key_lit = key_literal(attribute.name, config)
+        "#{key_literal(attribute.name, config)} => #{prefix_attribute_value(attribute, config, read_expr, ar_model)}"
+      end
+
+      def prefix_attribute_value(attribute, config, read_expr, ar_model)
         if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
           source_lit = GeneratedNames.string_literal(attribute.source)
-          return "#{key_lit} => (Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
+          return "(Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
             "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})))"
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
         cast = !ar_model || !RecordAccess::Specialized.plain_column_attribute?(attribute, ar_model)
-        value_expr = cast ? "Panko::CodeGen.cast_datetime(#{expr})" : expr
-        "#{key_lit} => #{value_expr}"
+        cast ? "Panko::CodeGen.cast_datetime(#{expr})" : expr
       end
 
       def prefix_association_entry(association, position, source_read_expr, config)
