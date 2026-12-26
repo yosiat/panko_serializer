@@ -11,6 +11,7 @@ module Panko::CodeGen
           builder.indent do
             emit_model_guard(descriptor, config, "#{sink.generic_entry_name}(#{sink.entry_params})", builder)
             Generic.emit_parent_class_ivar_writes(descriptor, builder)
+            emit_time_zone_check(descriptor, ar_model, builder)
             FieldWalk.emit_fields(
               descriptor, config, field_index, builder, sink,
               read_expr: ->(source) { GeneratedNames.method_call("record", source) },
@@ -36,6 +37,7 @@ module Panko::CodeGen
               builder
             )
             Generic.emit_parent_class_ivar_writes(descriptor, builder)
+            emit_time_zone_check(descriptor, ar_model, builder)
             sink.emit_unfiltered_fields(
               descriptor, config, builder,
               read_expr: ->(source) { GeneratedNames.method_call("record", source) },
@@ -101,6 +103,23 @@ module Panko::CodeGen
           return false unless ::ActiveRecord.default_timezone == :utc
           return false unless ActiveRecord::AccessClassifier.datetime_typed?(ar_model, attribute.source)
           ActiveRecord::AccessClassifier.classify(ar_model, attribute.source) == :column
+        end
+
+        def self.raw_datetime_expr(attribute, ar_model)
+          source_lit = GeneratedNames.string_literal(attribute.source)
+          expr = "Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+          return expr unless ActiveRecord::AccessClassifier.time_zone_aware?(ar_model, attribute.source)
+          "(#{expr} if utc_time_zone)"
+        end
+
+        # +Time.zone+ can change per request, so the check runs in the generated code. Once per
+        # record, not per value: the lookup is slow next to +format_raw+.
+        def self.emit_time_zone_check(descriptor, ar_model, builder)
+          return unless descriptor.attributes.any? do |attribute|
+            datetime_column_attribute?(attribute, ar_model) &&
+              ActiveRecord::AccessClassifier.time_zone_aware?(ar_model, attribute.source)
+          end
+          builder.line "utc_time_zone = Panko::CodeGen::DateTimeFormat.utc_time_zone?"
         end
 
         def self.plain_column_attribute?(attribute, ar_model)

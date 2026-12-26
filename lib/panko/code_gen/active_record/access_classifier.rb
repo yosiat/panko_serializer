@@ -45,6 +45,13 @@ module Panko::CodeGen
         DATETIME_TYPES.include?(model.type_for_attribute(attribute_name.to_s).type)
       end
 
+      # Asks the Model's settings, not the type's class: a +normalizes+ type hides Rails' time zone type.
+      def self.time_zone_aware?(model, attribute_name)
+        model.time_zone_aware_attributes &&
+          !model.skip_time_zone_conversion_for_attributes.include?(attribute_name.to_sym) &&
+          model.time_zone_aware_types.include?(model.type_for_attribute(attribute_name.to_s).type)
+      end
+
       # Cast values that +cast_datetime+ returns unchanged, so Hash mode may skip it.
       # +:decimal+, +:float+, +:inet+, +:cidr+ are absent: +cast_datetime+ can change their value.
       # +:json+ / +:jsonb+ are listed although +#as_json+ builds a new object: parsed JSON holds

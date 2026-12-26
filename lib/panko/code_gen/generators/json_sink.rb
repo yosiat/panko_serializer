@@ -111,7 +111,7 @@ module Panko::CodeGen
         if RecordAccess::Specialized.json_column_attribute?(attribute, ar_model)
           json_column_attribute(attribute, config, index, builder)
         elsif RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
-          datetime_column_attribute(attribute, config, index, builder)
+          datetime_column_attribute(attribute, ar_model, config, index, builder)
         else
           attribute(attribute, RecordAccess::Specialized.attribute_read_expr(attribute, ar_model), config, index, builder)
         end
@@ -274,11 +274,11 @@ module Panko::CodeGen
         builder.line "end"
       end
 
-      def datetime_column_attribute(attribute, config, index, builder)
+      def datetime_column_attribute(attribute, ar_model, config, index, builder)
         source_lit = GeneratedNames.string_literal(attribute.source)
         builder.line filter_check_expr(index)
         builder.indent do
-          builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+          builder.line "value = #{RecordAccess::Specialized.raw_datetime_expr(attribute, ar_model)}"
           push_attribute("value || record._read_attribute(#{source_lit})", GeneratedNames.string_literal(attribute.name), config, builder)
         end
         builder.line "end"
