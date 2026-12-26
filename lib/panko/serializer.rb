@@ -178,8 +178,6 @@ module Panko
       begin
         instance.serialize_one(object, context: @context, scope: @scope, filters: filters)
       ensure
-        # A pooled instance must not hold the last record or request context.
-        instance._release
         stack.push(instance)
       end
     end
@@ -200,7 +198,6 @@ module Panko
       begin
         instance.serialize_one(object, context: @context, scope: @scope, filters: filters)
       ensure
-        instance._release
         stack.push(instance)
       end
     end
@@ -223,7 +220,6 @@ module Panko
       begin
         instance.serialize_one_to(writer, object, key, context: @context, scope: @scope, filters: filters)
       ensure
-        instance._release
         stack.push(instance)
       end
     end

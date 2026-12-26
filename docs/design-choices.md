@@ -236,11 +236,11 @@ Two smaller choices round out the performance story:
     generation cost never appears in your request path after warm-up.
 -   **Pooled instances.** Serializing checks a generated instance out of a
     small pool and returns it afterward, which avoids allocating a fresh
-    object graph for every call. On return the instance drops the record,
-    `context`, `scope`, and every instance variable your serializer's methods
-    set, so a memo such as `@label ||= ...` lasts one `serialize` call. Within
-    one `Panko::ArraySerializer` call the records share one instance, so a
-    memo set for the first record is still there for the next, as in 0.8.
+    object graph for every call. A serializer with a method attribute, its own
+    or in a nested serializer, gets a new instance for each call instead, so a
+    memo such as `@label ||= ...` lasts one `serialize` call. Within one
+    `Panko::ArraySerializer` call the records share one instance, so a memo set
+    for the first record is still there for the next, as in 0.8.
 
 Together these keep the steady-state cost of serializing a record close to the
 irreducible work of reading its values and writing them out.

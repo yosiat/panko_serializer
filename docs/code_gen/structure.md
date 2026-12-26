@@ -142,7 +142,6 @@ lib/
         cycle_membership.rb                    # identity-keyed mutual-recursion cycle set
         field_index.rb                         # per-class Symbol → Integer FIELD_INDEX map
                                                # (filter-key keyed: name for value Fields, Source for Associations; feeds filters/indexed.rb)
-        release.rb                             # _release generator, checkin-side ivar cleanup
         fanout.rb                              # multi-file dump fan-out (one file per Descriptor)
         record_access/
           generic.rb                           # generic path: one is_a?(Hash) branch, both

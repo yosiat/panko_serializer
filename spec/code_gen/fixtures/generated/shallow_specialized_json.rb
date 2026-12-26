@@ -65,10 +65,6 @@ class ShallowSpecializedSerializer_JSON < Fixtures::BaseSerializer
     nil
   end
 
-  def _release
-    nil
-  end
-
   def _write_one(record, writer, context, scope, filters)
     m0 = filters.drops_mask
     writer.push_object

@@ -62,10 +62,6 @@ class ConfigJsonColumnNonJsonSpecializedSerializer_JSON < Fixtures::BaseSerializ
     nil
   end
 
-  def _release
-    nil
-  end
-
   def _write_one(record, writer, context, scope, filters)
     m0 = filters.drops_mask
     writer.push_object

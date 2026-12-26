@@ -63,10 +63,6 @@ class ConfigOmitNilAttributesSerializer_JSON < Fixtures::BaseSerializer
     nil
   end
 
-  def _release
-    nil
-  end
-
   def _write_one(record, writer, context, scope, filters)
     if record.is_a?(Hash)
       m0 = filters.drops_mask

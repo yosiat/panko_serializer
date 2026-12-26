@@ -48,7 +48,7 @@ Since Panko owns its **Descriptors**, it always has one available to hand in.
 ### Dumped file shape
 
 Abridged from `spec/code_gen/fixtures/generated/nested_composition_post_serializer_json.rb`
-(a real dump; the rest of `serialize_one`, `serialize_many`, `_release` and the Hash-arm of
+(a real dump; the rest of `serialize_one`, `serialize_many` and the Hash-arm of
 `_write_one` are elided):
 
 ```ruby

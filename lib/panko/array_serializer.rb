@@ -83,7 +83,6 @@ Please pass valid each_serializer to ArraySerializer, for example:
       begin
         yield instance, records, filters
       ensure
-        instance._release
         stack.push(instance)
       end
     end

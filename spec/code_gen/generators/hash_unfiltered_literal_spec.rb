@@ -11,8 +11,6 @@ require "recursive_mutual"
 require "scope_threading"
 require "parent_class_specialized"
 require "parent_class_generic"
-require "parent_class_memoized"
-require "parent_class_dynamic_ivars"
 
 RSpec.describe "HashSink unfiltered Hash literal emit" do
   let(:generator) { Panko::CodeGen::Generator }
@@ -555,9 +553,7 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       Fixtures::RecursiveMutual,
       Fixtures::ScopeThreading,
       Fixtures::ParentClassSpecialized,
-      Fixtures::ParentClassGeneric,
-      Fixtures::ParentClassMemoized,
-      Fixtures::ParentClassDynamicIvars
+      Fixtures::ParentClassGeneric
     ].each do |fixture|
       it "matches value and recursive key insertion order for #{fixture.name}" do
         descriptor = fixture::DESCRIPTOR

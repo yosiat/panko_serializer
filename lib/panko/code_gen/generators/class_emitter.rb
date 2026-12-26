@@ -38,8 +38,6 @@ module Panko::CodeGen
             @sink.emit_serialize_to(config, builder)
             builder.blank
           end
-          Release.emit(descriptor, builder, cyclic_ids)
-          builder.blank
           if descriptor.model.nil?
             RecordAccess::Generic.emit(descriptor, config, field_index, builder, @sink)
           else

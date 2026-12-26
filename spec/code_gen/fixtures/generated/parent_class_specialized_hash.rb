@@ -35,13 +35,6 @@ class ParentClassSpecializedSerializer_Hash < ParentClassSpecializedBase
     end
   end
 
-  def _release
-    @object = nil
-    @context = nil
-    @scope = nil
-    nil
-  end
-
   def _to_hash(record, context, scope, filters)
     @object = record
     @context = context

@@ -202,6 +202,96 @@ describe "Instance variables set by method attributes" do
       .to all(eq("id" => 2, "label" => "Post 2"))
   end
 
+  context "when the memo is set where the serializer's own methods do not show it" do
+    def expect_fresh_label(serializer_class)
+      serialize_all_ways(serializer_class, first_post)
+
+      expect(serialize_all_ways(serializer_class, second_post))
+        .to all(eq("id" => 2, "label" => "Post 2"))
+    end
+
+    # What method wrappers such as sorbet-runtime's +sig+ do.
+    it "computes a memo again when a wrapper calls the captured original method" do
+      stub_const("WrappedMemoPostSerializer", Class.new(Panko::Serializer) do
+        attributes :id, :label
+
+        def label
+          @label ||= "Post #{object.id}"
+        end
+
+        original = instance_method(:label)
+        define_method(:label) { original.bind_call(self) }
+      end)
+
+      expect_fresh_label(WrappedMemoPostSerializer)
+    end
+
+    it "computes a memo again when a method calls an original kept in a constant" do
+      stub_const("StoredMemoPostSerializer", Class.new(Panko::Serializer) do
+        attributes :id, :label
+
+        def label
+          @label ||= "Post #{object.id}"
+        end
+
+        const_set(:ORIGINAL_LABEL, instance_method(:label))
+
+        def label # rubocop:disable Lint/DuplicateMethods
+          self.class::ORIGINAL_LABEL.bind_call(self)
+        end
+      end)
+
+      expect_fresh_label(StoredMemoPostSerializer)
+    end
+
+    it "computes a memo again when a prepended module calls super" do
+      stub_const("PrependedMemoPostSerializer", Class.new(Panko::Serializer) do
+        attributes :id, :label
+
+        def label
+          @label ||= "Post #{object.id}"
+        end
+
+        prepend(Module.new do
+          def label
+            super
+          end
+        end)
+      end)
+
+      expect_fresh_label(PrependedMemoPostSerializer)
+    end
+
+    it "computes a memo again when it is set through send" do
+      stub_const("SentMemoPostSerializer", Class.new(Panko::Serializer) do
+        attributes :id, :label
+
+        def label
+          @label || send(:instance_variable_set, :@label, "Post #{object.id}")
+        end
+      end)
+
+      expect_fresh_label(SentMemoPostSerializer)
+    end
+
+    it "computes a memo again when another object sets it on the serializer" do
+      stub_const("LabelMemo", Module.new do
+        def self.fetch(serializer)
+          serializer.instance_variable_get(:@label) || serializer.instance_variable_set(:@label, yield)
+        end
+      end)
+      stub_const("HandedOffMemoPostSerializer", Class.new(Panko::Serializer) do
+        attributes :id, :label
+
+        def label
+          LabelMemo.fetch(self) { "Post #{object.id}" }
+        end
+      end)
+
+      expect_fresh_label(HandedOffMemoPostSerializer)
+    end
+  end
+
   it "computes a memo again when it holds a per-request context value" do
     stub_const("ContextMemoPostSerializer", Class.new(Panko::Serializer) do
       attributes :id, :label
