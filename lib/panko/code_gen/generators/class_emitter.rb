@@ -71,6 +71,8 @@ module Panko::CodeGen
         signature = cyclic_self ? "def initialize(descriptor:, _construct_cache: {})" : "def initialize(descriptor:)"
         builder.line signature
         builder.indent do
+          # First, so a user +initialize+ cannot overwrite a generated ivar.
+          builder.line "super(_skip_init: true)" if run_parent_initialize?(descriptor)
           builder.line "_construct_cache[descriptor.__id__] = self" if cyclic_self
           descriptor.method_attributes.each_with_index do |method_attribute, index|
             next if method_attribute.body.is_a?(Symbol)
@@ -89,6 +91,16 @@ module Panko::CodeGen
           end
         end
         builder.line "end"
+      end
+
+      # Method attributes run on this instance, so the serializer's own +initialize+ has to run on
+      # it too. It gets what 0.8.5 passed, not the caller's options. Passed as keywords so that
+      # both +initialize(options)+ and +initialize(**options)+ accept it. Skipped for the default
+      # constructors, so other serializers pay nothing for it.
+      def run_parent_initialize?(descriptor)
+        return false if descriptor.method_attributes.none? { |method_attribute| method_attribute.body.is_a?(Symbol) }
+        owner = descriptor.parent_class.instance_method(:initialize).owner
+        owner != BasicObject && !(defined?(::Panko::Serializer) && owner == ::Panko::Serializer)
       end
 
       # The cache is passed only when both ends are cyclic: a child outside

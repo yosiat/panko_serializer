@@ -52,6 +52,11 @@ the records of one `ArraySerializer` call share them, as in 0.8. Releases 1.0.0
 and 1.0.1 kept them between calls, and 1.1.0 still kept those set inside a
 wrapped method, such as one with a sorbet-runtime `sig`.
 
+A serializer's own `initialize` still runs on the instance that calls its method
+attributes, and as in 0.8 it gets `{_skip_init: true}`, not the options you gave
+to `.new`. So with method attributes it must accept one argument. Releases 1.0.0
+to 1.1.0 did not run it there.
+
 ## New, all optional
 
 -   **[`Panko.compile_all` and `models`]({% link configuration.md %}#compiling-at-boot)**
