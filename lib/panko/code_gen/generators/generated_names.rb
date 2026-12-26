@@ -25,6 +25,10 @@ module Panko::CodeGen
         "@cb_#{position}"
       end
 
+      def method_value_local(position)
+        "value_#{position}"
+      end
+
       def if_guard_ivar(position)
         "@cb_if_#{position}"
       end
