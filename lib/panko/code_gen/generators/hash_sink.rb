@@ -130,9 +130,12 @@ module Panko::CodeGen
         literal = !config.omit_nil_attributes
         prefix_assocs = literal ? indexed_assocs.take_while { |assoc, _| unconditional_association?(assoc, config) } : []
         trailing_assocs = indexed_assocs.drop(prefix_assocs.size)
+        # Method attributes come last, so they fit the literal only when no association trails it.
+        literal_methods = literal && trailing_assocs.empty?
         has_trailing = !literal || !trailing_assocs.empty? || !descriptor.method_attributes.empty?
 
         prefix_entries = literal ? build_prefix_entries(descriptor, prefix_assocs, config, read_expr, ar_model) : []
+        prefix_entries.concat(prefix_method_attribute_entries(descriptor, config)) if literal_methods
         emit_prefix_hash(prefix_entries, has_trailing, builder)
         return unless has_trailing
 
@@ -145,7 +148,11 @@ module Panko::CodeGen
           emit_association_body(assoc, position, read_expr.call(assoc.source), config, builder, filtered: false)
         end
         descriptor.method_attributes.each_with_index do |method_attribute, position|
-          emit_method_attribute_body(method_attribute, position, config, builder)
+          if literal_methods
+            emit_skip_delete(method_attribute, position, config, builder)
+          else
+            emit_method_attribute_body(method_attribute, position, config, builder)
+          end
         end
         builder.line "result"
       end
@@ -222,6 +229,23 @@ module Panko::CodeGen
         when :has_many
           "#{key_lit} => #{source_read_expr}&.map { |element| #{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope) }"
         end
+      end
+
+      # Each value keeps its own local so {#emit_skip_delete} can test it after the literal.
+      def prefix_method_attribute_entries(descriptor, config)
+        descriptor.method_attributes.each_with_index.map do |method_attribute, position|
+          local = GeneratedNames.method_value_local(position)
+          "#{key_literal(method_attribute.name, config)} => " \
+            "((#{local} = #{method_attribute_call_expression(method_attribute, position)}).equal?(Panko::CodeGen::SKIP) ? " \
+            "nil : Panko::CodeGen.cast_datetime(#{local}))"
+        end
+      end
+
+      # A skipped key is written and then deleted: adding keys to a built Hash costs every
+      # record, a delete costs only the records that return +SKIP+.
+      def emit_skip_delete(method_attribute, position, config, builder)
+        builder.line "result.delete(#{key_literal(method_attribute.name, config)}) " \
+          "if #{GeneratedNames.method_value_local(position)}.equal?(Panko::CodeGen::SKIP)"
       end
 
       def emit_prefix_hash(entries, has_trailing, builder)

@@ -98,23 +98,19 @@ class ParentClassRecursiveSelfCommentSerializer_Hash < ParentClassRecursiveBase
       result = {
         "id" => Panko::CodeGen.cast_datetime(record["id"]),
         "body" => Panko::CodeGen.cast_datetime(record["body"]),
-        "replies" => record["replies"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "replies" => record["replies"]&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) },
+        "viewer_tag" => ((value_0 = self.viewer_tag).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_0))
       }
-      value = self.viewer_tag
-      unless value.equal?(Panko::CodeGen::SKIP)
-        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
-      end
+      result.delete("viewer_tag") if value_0.equal?(Panko::CodeGen::SKIP)
       result
     else
       result = {
         "id" => Panko::CodeGen.cast_datetime(record.id),
         "body" => Panko::CodeGen.cast_datetime(record.body),
-        "replies" => record.replies&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) }
+        "replies" => record.replies&.map { |element| @child_0._to_hash_unfiltered(element, context, scope) },
+        "viewer_tag" => ((value_0 = self.viewer_tag).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_0))
       }
-      value = self.viewer_tag
-      unless value.equal?(Panko::CodeGen::SKIP)
-        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
-      end
+      result.delete("viewer_tag") if value_0.equal?(Panko::CodeGen::SKIP)
       result
     end
   end

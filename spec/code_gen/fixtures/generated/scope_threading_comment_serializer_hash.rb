@@ -75,22 +75,18 @@ class ScopeThreadingCommentSerializer_Hash < Fixtures::BaseSerializer
     if record.is_a?(Hash)
       result = {
         "id" => Panko::CodeGen.cast_datetime(record["id"]),
-        "body" => Panko::CodeGen.cast_datetime(record["body"])
+        "body" => Panko::CodeGen.cast_datetime(record["body"]),
+        "viewer_tag" => ((value_0 = @cb_0.call(record, context, scope)).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_0))
       }
-      value = @cb_0.call(record, context, scope)
-      unless value.equal?(Panko::CodeGen::SKIP)
-        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
-      end
+      result.delete("viewer_tag") if value_0.equal?(Panko::CodeGen::SKIP)
       result
     else
       result = {
         "id" => Panko::CodeGen.cast_datetime(record.id),
-        "body" => Panko::CodeGen.cast_datetime(record.body)
+        "body" => Panko::CodeGen.cast_datetime(record.body),
+        "viewer_tag" => ((value_0 = @cb_0.call(record, context, scope)).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_0))
       }
-      value = @cb_0.call(record, context, scope)
-      unless value.equal?(Panko::CodeGen::SKIP)
-        result["viewer_tag"] = Panko::CodeGen.cast_datetime(value)
-      end
+      result.delete("viewer_tag") if value_0.equal?(Panko::CodeGen::SKIP)
       result
     end
   end

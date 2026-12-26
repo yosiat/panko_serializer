@@ -140,7 +140,7 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
   describe "mixed literal prefix and trailing fields" do
     let(:child_descriptor) { build_descriptor("MixedPrefixChildSerializer", attributes: [attr(:id)]) }
 
-    it "handles trailing method attributes including SKIP omission" do
+    it "handles method attributes including SKIP omission" do
       descriptor = build_descriptor(
         "TrailingMethodAttrsSerializer",
         attributes: [attr(:id)],
@@ -159,18 +159,51 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       expect(kept).to eq("id" => 2, "keep" => "BOB", "maybe_skip" => "kept")
     end
 
-    it "handles empty literal prefix with trailing method attributes" do
+    it "puts method attributes in the literal when there are no other fields" do
       descriptor = build_descriptor(
         "EmptyPrefixTrailingMethodSerializer",
         method_attributes: [method_attr(:only_method, ->(record) { record["skip"] ? Panko::CodeGen::SKIP : 42 })]
       )
       source = generator.emit(descriptor, output: :hash, config: default_config)
       unfiltered_body = source.split("def _to_hash_unfiltered(record, context, scope)").last
-      expect(unfiltered_body).to include("result = {}")
+      expect(unfiltered_body).to include('"only_method" => ')
+      expect(unfiltered_body).not_to include("result[")
 
       instance = compile_instance(descriptor)
       expect(instance.serialize_one({"skip" => true})).to eq({})
       expect(instance.serialize_one({"skip" => false})).to eq("only_method" => 42)
+    end
+
+    it "keeps the order of the remaining keys when a method attribute between them returns SKIP" do
+      descriptor = build_descriptor(
+        "SkipOrderSerializer",
+        attributes: [attr(:id)],
+        associations: [assoc(:author, kind: :has_one, descriptor: child_descriptor)],
+        method_attributes: [
+          method_attr(:first, -> { 1 }),
+          method_attr(:hidden, -> { Panko::CodeGen::SKIP }),
+          method_attr(:empty, -> {}),
+          method_attr(:last, -> { 2 })
+        ]
+      )
+
+      result = compile_instance(descriptor).serialize_one({"id" => 7, "author" => {"id" => 9}})
+      expect(result.to_a).to eq([["id", 7], ["author", {"id" => 9}], ["first", 1], ["empty", nil], ["last", 2]])
+    end
+
+    it "writes method attributes after the literal when a conditional association trails it" do
+      descriptor = build_descriptor(
+        "MethodAfterIfAssocSerializer",
+        attributes: [attr(:id)],
+        associations: [assoc(:author, kind: :has_one, descriptor: child_descriptor, if_guard: -> { true })],
+        method_attributes: [
+          method_attr(:hidden, -> { Panko::CodeGen::SKIP }),
+          method_attr(:last, -> { 2 })
+        ]
+      )
+
+      result = compile_instance(descriptor).serialize_one({"id" => 7, "author" => {"id" => 9}})
+      expect(result.to_a).to eq([["id", 7], ["author", {"id" => 9}], ["last", 2]])
     end
 
     it "handles trailing if: associations without invoking child on falsy guard" do

@@ -74,20 +74,14 @@ class ShallowSpecializedSerializer_Hash < Fixtures::BaseSerializer
     result = {
       "id" => Panko::CodeGen.cast_datetime(record.id),
       "title" => Panko::CodeGen.cast_datetime(record.title),
-      "headline" => Panko::CodeGen.cast_datetime((record._has_attribute?("headline") ? record._read_attribute("headline") : record.headline))
+      "headline" => Panko::CodeGen.cast_datetime((record._has_attribute?("headline") ? record._read_attribute("headline") : record.headline)),
+      "static" => ((value_0 = @cb_0.call).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_0)),
+      "hidden" => ((value_1 = @cb_1.call(record)).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_1)),
+      "contextual" => ((value_2 = @cb_2.call(record, context)).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_2))
     }
-    value = @cb_0.call
-    unless value.equal?(Panko::CodeGen::SKIP)
-      result["static"] = Panko::CodeGen.cast_datetime(value)
-    end
-    value = @cb_1.call(record)
-    unless value.equal?(Panko::CodeGen::SKIP)
-      result["hidden"] = Panko::CodeGen.cast_datetime(value)
-    end
-    value = @cb_2.call(record, context)
-    unless value.equal?(Panko::CodeGen::SKIP)
-      result["contextual"] = Panko::CodeGen.cast_datetime(value)
-    end
+    result.delete("static") if value_0.equal?(Panko::CodeGen::SKIP)
+    result.delete("hidden") if value_1.equal?(Panko::CodeGen::SKIP)
+    result.delete("contextual") if value_2.equal?(Panko::CodeGen::SKIP)
     result
   end
 end

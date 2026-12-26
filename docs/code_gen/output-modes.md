@@ -153,10 +153,15 @@ end
   - The **literal prefix** holds all `attributes` plus contiguous leading `associations`
     that always write their key (`if:` is nil, `variants` is empty, and either
     `kind == :has_many` or `Config#null_for_missing_has_one: true`).
+  - `method_attributes` are in the literal too when every association is. One that returns
+    `SKIP` gets a placeholder `nil`, and `result.delete(k)` removes its key after the literal.
+    On Ruby 4.1 adding a key to a built Hash costs much more than on 4.0, so the common
+    no-`SKIP` record pays only an identity check. A method attribute that skips on most
+    records is slower this way.
   - Any remaining associations (starting at the first conditional/variant/omittable-nil
-    association) and all `method_attributes` (which may return `SKIP`) are emitted as
-    imperative `result[k] = ...` writes after `result = { ... }` (or `result = {}` if
-    the literal prefix is empty).
+    association), and then all `method_attributes`, are emitted as imperative
+    `result[k] = ...` writes after `result = { ... }` (or `result = {}` if the literal
+    prefix is empty).
   - An all-unconditional descriptor emits a single `{ ... }` expression (or `{}` when
     empty), letting Ruby size the Hash once at allocation without incremental table
     growth or `result[k] = ...` writes.

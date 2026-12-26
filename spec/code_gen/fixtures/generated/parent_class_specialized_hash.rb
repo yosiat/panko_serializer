@@ -68,16 +68,12 @@ class ParentClassSpecializedSerializer_Hash < ParentClassSpecializedBase
     @scope = scope
     result = {
       "id" => Panko::CodeGen.cast_datetime(record.id),
-      "name" => Panko::CodeGen.cast_datetime(record.name)
+      "name" => Panko::CodeGen.cast_datetime(record.name),
+      "greeting" => ((value_0 = self.greeting).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_0)),
+      "static" => ((value_1 = @cb_1.call).equal?(Panko::CodeGen::SKIP) ? nil : Panko::CodeGen.cast_datetime(value_1))
     }
-    value = self.greeting
-    unless value.equal?(Panko::CodeGen::SKIP)
-      result["greeting"] = Panko::CodeGen.cast_datetime(value)
-    end
-    value = @cb_1.call
-    unless value.equal?(Panko::CodeGen::SKIP)
-      result["static"] = Panko::CodeGen.cast_datetime(value)
-    end
+    result.delete("greeting") if value_0.equal?(Panko::CodeGen::SKIP)
+    result.delete("static") if value_1.equal?(Panko::CodeGen::SKIP)
     result
   end
 end
