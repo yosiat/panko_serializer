@@ -16,6 +16,7 @@ class Panko::SerializerResolver
 
       serializer_const ||= safe_serializer_get("#{name.singularize.camelize}Serializer")
       serializer_const ||= safe_serializer_get(name)
+      serializer_const ||= safe_serializer_get("#{namespace}::#{name}") if namespace.present?
       serializer_const
     end
 
