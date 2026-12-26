@@ -759,6 +759,34 @@ describe "Associations Serialization" do
         "name" => foos_holder.name,
         "foos" => [])
     end
+
+    it "writes null when a plain object's has_many returns nil" do
+      stub_const("PlainFoosHolder", Struct.new(:name, :foos))
+      stub_const("PlainFoosHolderSerializer", Class.new(Panko::Serializer) do
+        attributes :name
+
+        has_many :foos, serializer: "FooSerializer"
+      end)
+
+      expect(PlainFoosHolder.new("holder", nil)).to serialized_as(PlainFoosHolderSerializer,
+        "name" => "holder",
+        "foos" => nil)
+    end
+
+    it "writes null when a model overrides its has_many to return nil" do
+      FoosHolder.define_method(:foos) { nil }
+      stub_const("FoosHolderOverrideSerializer", Class.new(Panko::Serializer) do
+        attributes :name
+
+        has_many :foos, serializer: "FooSerializer"
+      end)
+
+      foos_holder = FoosHolder.create(name: Faker::Lorem.word)
+
+      expect(foos_holder).to serialized_as(FoosHolderOverrideSerializer,
+        "name" => foos_holder.name,
+        "foos" => nil)
+    end
   end
 
   context "invalid associations" do

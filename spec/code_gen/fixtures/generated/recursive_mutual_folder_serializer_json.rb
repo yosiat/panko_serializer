@@ -81,12 +81,17 @@ class RecursiveMutualFolderSerializer_JSON < Fixtures::BaseSerializer
         writer.push_value(record["name"], "name")
       end
       if (m0 & 4) == 0
-        child_filter = filters.child(:items, RecursiveMutualItemSerializer_JSON::FIELD_INDEX)
-        writer.push_array("items")
-        record["items"].each do |element|
-          @child_0._write_one(element, writer, context, scope, child_filter)
+        value = record["items"]
+        if value.nil?
+          writer.push_value(nil, "items")
+        else
+          child_filter = filters.child(:items, RecursiveMutualItemSerializer_JSON::FIELD_INDEX)
+          writer.push_array("items")
+          value.each do |element|
+            @child_0._write_one(element, writer, context, scope, child_filter)
+          end
+          writer.pop
         end
-        writer.pop
       end
       writer.pop
     else
@@ -99,12 +104,17 @@ class RecursiveMutualFolderSerializer_JSON < Fixtures::BaseSerializer
         writer.push_value(record.name, "name")
       end
       if (m0 & 4) == 0
-        child_filter = filters.child(:items, RecursiveMutualItemSerializer_JSON::FIELD_INDEX)
-        writer.push_array("items")
-        record.items.each do |element|
-          @child_0._write_one(element, writer, context, scope, child_filter)
+        value = record.items
+        if value.nil?
+          writer.push_value(nil, "items")
+        else
+          child_filter = filters.child(:items, RecursiveMutualItemSerializer_JSON::FIELD_INDEX)
+          writer.push_array("items")
+          value.each do |element|
+            @child_0._write_one(element, writer, context, scope, child_filter)
+          end
+          writer.pop
         end
-        writer.pop
       end
       writer.pop
     end
