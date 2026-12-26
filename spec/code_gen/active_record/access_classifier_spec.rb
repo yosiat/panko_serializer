@@ -13,6 +13,7 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       define_singleton_method(:name) { name }
       define_singleton_method(:to_s) { name }
       define_singleton_method(:columns_hash) { columns.to_h { |c| [c, :stub] } }
+      define_singleton_method(:attribute_aliases) { {} }
       define_singleton_method(:method_defined?) { |sym| method_owners.key?(sym.to_sym) }
       define_singleton_method(:instance_method) { |sym|
         owner_kind = method_owners.fetch(sym.to_sym)

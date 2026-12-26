@@ -278,7 +278,7 @@ module Panko::CodeGen
         source_lit = GeneratedNames.string_literal(attribute.source)
         builder.line filter_check_expr(index)
         builder.indent do
-          builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+          builder.line "value = #{RecordAccess::Specialized.datetime_raw_read_expr(source_lit)}"
           push_attribute("value || record._read_attribute(#{source_lit})", GeneratedNames.string_literal(attribute.name), config, builder)
         end
         builder.line "end"

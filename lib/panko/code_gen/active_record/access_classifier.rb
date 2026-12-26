@@ -9,6 +9,8 @@ module Panko::CodeGen
     module AccessClassifier
       def self.classify(klass, source)
         if klass.columns_hash.key?(source.to_s)
+          # An alias that takes a column's name reads another column.
+          return :method if klass.attribute_aliases.key?(source.to_s)
           return user_override?(klass, source) ? :method : :column
         end
         return :method if klass.method_defined?(source)

@@ -432,7 +432,7 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       source = generator.emit(descriptor, output: :hash, config: default_config)
       unfiltered_body = source.split("def _to_hash_unfiltered(record, context, scope)").last
 
-      expect(unfiltered_body).to include("Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(\"happened_at\"))")
+      expect(unfiltered_body).to include("Panko::CodeGen::DateTimeFormat.format_raw(record.__send__(:attribute_before_type_cast, \"happened_at\"))")
       expect(unfiltered_body).to include("Panko::CodeGen.cast_datetime(record._read_attribute(\"happened_at\"))")
 
       instance = compile_instance(descriptor)

@@ -61,6 +61,13 @@ describe "Omit nil attributes" do
         "meta" => {"a" => 1})
     end
 
+    it "omits a datetime whose assigned String does not parse" do
+      foo = Foo.new(name: name, published_at: "2026-07-10 99:99:99")
+
+      expect(foo.published_at).to be_nil
+      expect(foo).to serialized_as(foo_serializer, "name" => name)
+    end
+
     it "omits a JSON column that stores the JSON null literal" do
       foo = Foo.create(name: name)
       Foo.where(id: foo.id).update_all("meta = 'null'")
