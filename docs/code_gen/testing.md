@@ -97,8 +97,7 @@ spec/code_gen/
 
   generators/                                  # tier: snapshot + per-emitter unit specs
     snapshot_spec.rb                           # iterates FIXTURES × MODES
-    field_index_spec.rb, generated_names_spec.rb, sink_contract_spec.rb
-    guarded_model_emit_spec.rb, parent_class_emit_spec.rb, writer_pool_emit_spec.rb, …
+    generated_names_spec.rb, sink_contract_spec.rb, guarded_model_emit_spec.rb, …
 
   features/                                    # tier: feature (end-to-end)
     descriptors/                               # one file per canonical Descriptor (record-shape coverage)
@@ -106,9 +105,8 @@ spec/code_gen/
       shallow_specialized_spec.rb, nested_composition_spec.rb
       recursive_self_spec.rb, recursive_mutual_spec.rb, sti_specialized_spec.rb
       config/                                  # config-isolation Descriptors sub-family
-        config_root_key_on_spec.rb, config_null_for_has_one_off_spec.rb
+        config_null_for_has_one_off_spec.rb
         config_hash_record_key_symbol_spec.rb, config_hash_output_key_symbol_spec.rb
-        config_json_column_fallthrough_spec.rb
     concerns/                                  # cross-cutting behavioral specs
       filter_spec.rb, skip_spec.rb, association_if_spec.rb, association_variants_spec.rb
       root_key_spec.rb, scope_spec.rb
@@ -127,7 +125,7 @@ spec/code_gen/
       shallow_generic_json.rb, shallow_generic_hash.rb, …
 
   support/
-    snapshot_matcher.rb, field_index_parity_matcher.rb, base_serializer.rb
+    snapshot_matcher.rb, base_serializer.rb
     schema.rb, models.rb
 ```
 
@@ -216,7 +214,7 @@ Beyond the core set, the corpus also carries fixtures for the features that land
 the initial split: each pins the emit at the snapshot tier and drives a matching feature
 spec:
 
-- **`parent_class_generic` / `parent_class_specialized` / `parent_class_recursive_self`**:
+- **`parent_class_generic` / `parent_class_specialized`**:
   the `parent_class` dispatch shape (Symbol-body Method Attributes, per-record ivar writes).
 - **`scope_threading`**: `scope` threaded positionally through Composition and recursion.
 - **`config_json_column_wire_format` / `_html_safe` / `_generic_fallthrough` /
@@ -387,246 +385,15 @@ end
   byte-level pinning is a separate line of defense worth preserving here. Revisit if
   parity iteration starts dominating line count.
 
-### Per-concern coverage
+### What belongs in a spec
 
-Each concern spec enumerates the behavioral contract from the corresponding design doc
-and uses the minimum fixture (canonical or inline) needed per test.
+One test per behavior, at the lowest tier that catches the break, with the smallest fixture
+that shows it. Before adding a test, break the line it guards: if a test already fails, the
+new one is a repeat.
 
-#### `filter_spec.rb`
-
-From [filters.md](filters.md):
-
-1. `only:` at a level: only listed **Field** keys emit (**Attribute** /
-   **Method Attribute** by **name**, **Association** by **Source**).
-2. `except:` at a level: listed keys omitted, across all three **Field** kinds.
-3. `only:` and `except:` at the same level → `ArgumentError` from `Filter.wrap` at the
-   `serialize_one` / `serialize_many` entry.
-4. Empty Hash `{}` ≡ `nil`: no filtering.
-5. Unknown key at any level: silently ignored (forward-compat).
-6. No inheritance: parent-level filter does **not** propagate into child **Association**
-   sub-filters.
-7. Child-filter key: looked up by the **Association**'s **Source**, not its **name**
-   (when they differ).
-8. Filter-before-`if:`: an **Association** in `except:` (or omitted from `only:`) is
-   dropped **without invoking** its `if:` **Callable** (verified with a spy).
-9. `filters: nil` ≡ kwarg omitted.
-10. JSON/Hash parity on all of the above.
-
-Fixture strategy: `shallow_generic` for Attributes-only cases; `shallow_specialized` for
-**Method Attribute** cases; `nested_composition` for threading-through-**Composition**
-and filter-before-`if:` (the fixture's `has_one :author` already carries an `if:`);
-inline **Descriptor** for the "**Association** `source` ≠ `name`" case when the corpus
-doesn't provide one.
-
-#### `skip_spec.rb`
-
-From [descriptor.md](descriptor.md):
-
-1. Returning `SKIP` from a **Method Attribute** omits the **Field** entirely, no key,
-   no value.
-2. **Identity, not equality**: a non-SKIP frozen `Object.new` is **not** omitted; the
-   **Field** emits.
-3. Works across **Method Attribute** arities 0, 1, 2.
-4. Adjacent **Fields** (before and after a SKIPped one) emit correctly.
-5. Multiple SKIPping **Method Attributes**: all elide.
-6. Singleton identity: `Panko::CodeGen::SKIP` is frozen; `SKIP.equal?(SKIP)` stable.
-7. JSON/Hash parity on (1)–(5).
-
-Fixture strategy: mostly inline minimal **Descriptors** (1–3 **Method Attributes** each).
-`shallow_specialized` already pins SKIP emit at the snapshot tier; the concern spec adds
-the focused semantic claims that aren't naturally on a fixture's critical path.
-
-Not tested here: "SKIP doesn't apply to Attributes" (no runtime path, Attributes don't
-go through a **Callable**); "SKIP doesn't apply to Association `if:`" (`if:` is
-truthy/falsy per descriptor.md, and SKIP-as-`if:` is a contract-misuse case, not a
-library contract).
-
-#### `association_if_spec.rb`
-
-From [descriptor.md](descriptor.md) (the `if:` **Callable** contract on **Association**):
-
-1. **Truthy return → Association included**; non-boolean truthy values (`0`, `""`, `[]`,
-   `{}`) also count as inclusion (Ruby truthiness).
-2. **Falsy return (`nil`, `false`) → key omitted entirely**: not `null`, not `{}`,
-   not `[]`.
-3. **`has_one` + `if:` falsy → omitted regardless of `null_for_missing_has_one`**: the
-   `if:` guard and the nil-Source config are orthogonal omission paths. Pinned at both
-   config values to guard against a codegen that accidentally conflates them (e.g., by
-   routing the `if:`-falsy path through the same nil-Source branch).
-4. **`has_many` + `if:` falsy → omitted** (not `[]`).
-5. **`if: nil` (no guard) → Association always emits** (subject only to Source + Filter).
-6. **Arity 0: invoked with no arguments** (`.call`).
-7. **Arity 1: invoked with the Record** (`.call(record)`).
-8. **Arity 2: invoked with `(record, context)`** and threads **Context** unchanged.
-9. **Invocation cardinality: once per (Association, Record)** per serialize call. 1 call
-   for `serialize_one` with 1 **Record**; N calls for `serialize_many` with N **Records**.
-10. JSON/Hash parity on (1)–(9).
-
-Precedence ladder (documented here so the test descriptions stay short):
-
-```
-1. Filter.drops?(:assoc) → omit; if: not invoked, Source not called.
-2. if: present and returns falsy → omit; Source not called.
-3. if: truthy (or absent) → call Source.
-   3a. Source returns an object → serialize (the normal case).
-   3b. Source returns nil:
-        - null_for_missing_has_one: true  → emit "assoc": null
-        - null_for_missing_has_one: false → omit the key
-```
-
-Fixture strategy: `nested_composition` for `has_one` + `if:` positive and falsy cases
-(the fixture's `has_one :author` already carries an `if:`) and the
-`null_for_missing_has_one` orthogonality test; inline minimal **Descriptors** for
-`has_many` + `if:`, arity variants, and the counting-spy cardinality tests.
-
-**Not tested here (belongs elsewhere):**
-
-- `ArityError` on rejected arities (3+, variadic) → `spec/code_gen/compile_errors_spec.rb`
-  (compile-time tier).
-- Filter drops **Association** without invoking `if:` → already covered in
-  `filter_spec.rb` (filter-side perspective).
-- Purity contract ("must be pure"): documented, not testable as a library contract.
-- No ordering guarantee across **Associations**: "no guarantee" pins nothing.
-
-#### `root_key_spec.rb`
-
-From [config.md](config.md), [generated-class.md](generated-class.md), and
-[output-modes.md](output-modes.md):
-
-**With `supports_root_key: true`:**
-
-1. `serialize_one` + `root_key: "post"` → wrapped: `{"post":{...}}` in JSON,
-   `{"post"=>{...}}` in Hash.
-2. `serialize_many` + `root_key: "posts"` → wrapped: `{"posts":[...]}` in JSON,
-   `{"posts"=>[...]}` in Hash.
-3. `root_key: nil` (explicit) → unwrapped output.
-4. `root_key:` kwarg omitted → unwrapped (default is `nil`). Pinned separately from (3)
-   to guard against a default drift.
-5. **Per-call stability**: same **Generated Class** instance handles successive calls
-   with different `root_key` values.
-6. **`serialize_many` with empty collection + `root_key:`** → `{"posts":[]}` (wrapped
-   empty array, not `{"posts":null}`, not omitted).
-
-**Invalid `root_key` values (with `supports_root_key: true`):**
-
-7. `root_key: ""` (empty String) → `ArgumentError` at call time. Same on
-   `serialize_one` and `serialize_many`.
-8. `root_key: :post` (Symbol) → `ArgumentError` at call time.
-9. `root_key: 42` (non-String, non-nil) → `ArgumentError` at call time.
-
-**With `supports_root_key: false`:**
-
-10. `serialize_one(record, root_key: "post")` → raises Ruby's own `ArgumentError` (the
-    kwarg literally does not exist on the generated method). Not library-raised.
-11. `serialize_many(records, root_key: "posts")` → same `ArgumentError`.
-12. Normal serialization without `root_key:`: unwrapped output.
-
-JSON/Hash parity on (1)–(12): iterated via `%i[json hash].each`.
-
-Accepted-values contract lives in [generated-class.md](generated-class.md) and
-[config.md](config.md): non-empty String or `nil` only.
-
-Fixture strategy: reuse `config_root_key_on` (#7) **DESCRIPTOR** + **CONFIG** for the
-`supports_root_key: true` cases; its snapshot `MODES = [:json]` pins only the committed
-bytes, but the feature tier can compile the same Descriptor + Config in both modes (they
-are mode-orthogonal). For `supports_root_key: false`, `shallow_generic` (#1) with
-default **Config** is the smallest.
-
-**Not tested here (no regression surface beyond the direct tests above):**
-
-- Root-key × Filter / `if:` interactions: wrapping is structurally a post-step around
-  whatever the serializer produces; no separate regression surface beyond (1)–(2).
-
-#### `scope_spec.rb`
-
-From [generated-class.md § Scope contract](generated-class.md#scope-contract):
-
-1. `scope:` defaults to `nil` when omitted at `serialize_one` / `serialize_many`.
-2. **Scope is distinct from Context**: an arity-3 **Callable** observes them as separate
-   positional args, in order `(record, context, scope)`.
-3. **Arity-2 Callables ignore Scope**: the emit compiles to today's `(record, context)`
-   form; `scope` never leaks into the second positional. Verified with a strict-arity
-   Lambda that would raise `ArgumentError` on an extra positional.
-4. **Identity-preserving through nested `has_one`**: the inner **Method Attribute**
-   observes the same `scope` identity (`equal?`) as the outer call.
-5. **Identity-preserving through nested `has_many`**: same identity per element.
-6. **Identity-preserving through self-recursive nesting** (Comment → replies chain):
-   identity preserved at every level.
-7. **Independence from Context**: `scope:` without `context:` and `context:` without
-   `scope:` both work end-to-end; each axis defaults to `nil` independently.
-8. **`scope` reaches Association `if:` arity-3 Callables**: same threading contract as
-   **Method Attribute** bodies; scope-driven inclusion/exclusion works at the
-   **Association** boundary.
-9. JSON/Hash parity on (1)–(8): **Scope** behavior is mode-agnostic; emitted JSON
-   parses back to the Hash-mode output.
-
-Fixture strategy: inline minimal **Descriptors** for every contract item (mirrors
-`skip_spec.rb` and `association_if_spec.rb`). The `scope_threading` canonical fixture
-pins the emit bytes at the snapshot tier; this file pins the runtime semantics.
-
-**Not tested here (belongs elsewhere):**
-
-- **`ArityError` on rejected arities** (4, `-1`, `-2`, ...) →
-  `spec/code_gen/compile_errors_spec.rb` + `spec/code_gen/validators/callable_arity_spec.rb`.
-- **Snapshot-level emit shape**: the widened signature lines and positional `scope`
-  threading at nested call sites are pinned by every existing snapshot under
-  `spec/code_gen/fixtures/generated/` plus the dedicated `scope_threading_{json,hash}.rb`
-  snapshots.
-
-#### `spec/code_gen/compile_errors_spec.rb`
-
-Top-level file per the [Test tiers](#test-tiers) table, not under `features/`. Covers
-the full error hierarchy from [errors.md](errors.md).
-
-**Error hierarchy** (3 its): `Error < StandardError`; `DescriptorError` and
-`CompileError` direct children; `NameCollisionError`, `UnknownSourceError`, `ArityError`
-under `CompileError`.
-
-**`DescriptorError`: structural, at `Data.new`** (grouped by Data type):
-
-- **Descriptor**: name nil / empty String; model neither nil nor a Class; attributes /
-  method_attributes / associations contain wrong element types.
-- **Attribute**: name or source not a Symbol.
-- **MethodAttribute**: body doesn't respond to `.call`.
-- **Association**: kind not in `{:has_one, :has_many}`; descriptor isn't a **Descriptor**;
-  `if:` present but not a **Callable**.
-
-**`CompileError` subclasses: semantic, at `Compile`:**
-
-- **`NameCollisionError`**: two **Fields** sharing a name, covering all four Field-kind
-  pairings; collision inside a nested **Descriptor** (message names the nested Descriptor);
-  same name across different levels does **not** raise.
-- **`UnknownSourceError`**: `model: AR` with source neither column nor instance
-  method; `model: nil` does **not** raise at Compile (defers to runtime `NoMethodError`).
-- **`ArityError`**: MethodAttribute body or Association `if:` with arity 4 / -1 / -2 / -3
-  raises; arity 0 / 1 / 2 / 3 compiles successfully (positive cases pin the allowed set,
-  guarding against false-positive validation).
-
-**Message convention**: a dedicated `describe` block pins the format from errors.md
-("Message convention") on one representative error per subclass: message includes
-**Descriptor** `name`, **Field** name + kind, the specific rule violated, and the
-observed value. Example to match: `"PostDescriptor#likes_count: MethodAttribute#body has
-arity 4; must be 0, 1, 2, or 3."`
-
-**Mode independence**: 6 its: `[NameCollisionError, UnknownSourceError, ArityError]` ×
-`%i[json hash]`. Pins that semantic validation is pre-Generator and mode-independent.
-`DescriptorError` doesn't need mode iteration: it raises at `Data.new`, before
-`Compile` is called.
-
-~35 `it` blocks total, proportional to the error surface. One consolidated file per the
-tier table: the `describe` tree mirrors the hierarchy, so the file stays scannable.
-
-**Fixture strategy:** mostly inline invalid **Descriptors** (corpus fixtures are the
-valid cases). `UnknownSourceError` tests use AR classes from `spec/code_gen/support/models.rb`
-(loaded globally via `spec_helper`) with a deliberately-missing source.
-
-**Not tested here (out of contract):**
-
-- Runtime errors (missing method on **Record**, misbehaving **Callable** body), per
-  errors.md, not wrapped; surface as Ruby's own exceptions.
-- `ArgumentError` on unknown kwargs (`root_key:` when `supports_root_key: false`):
-  Ruby-raised, covered in `root_key_spec.rb`.
-- Synthetic-path backtrace format drift: pinned at the snapshot tier if anywhere.
+The contracts live in the design docs ([filters.md](filters.md), [descriptor.md](descriptor.md),
+[generated-class.md](generated-class.md), [errors.md](errors.md)). The specs are the list of
+what is covered.
 
 ## Recursion tests
 

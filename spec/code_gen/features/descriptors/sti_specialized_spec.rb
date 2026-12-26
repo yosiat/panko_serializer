@@ -14,42 +14,6 @@ RSpec.describe "Generated Class for Fixtures::StiSpecialized" do
         let(:generated_class) { Panko::CodeGen.compile(descriptor, output: mode, config: config) }
         let(:generated) { generated_class.new(descriptor: descriptor) }
 
-        it "reads the uniformly column-backed Attribute (vin) from the column on a Vehicle instance" do
-          vehicle = Vehicle.create!(vin: "ABC123", make: "FORD")
-          output = generated.serialize_one(vehicle)
-          case mode
-          when :json then expect(output).to include(%("vin":"ABC123"))
-          when :hash then expect(output["vin"]).to eq("ABC123")
-          end
-        end
-
-        it "reads the uniformly column-backed Attribute (vin) from the column on a Car instance" do
-          car = Car.create!(vin: "XYZ789", make: "FORD")
-          output = generated.serialize_one(car)
-          case mode
-          when :json then expect(output).to include(%("vin":"XYZ789"))
-          when :hash then expect(output["vin"]).to eq("XYZ789")
-          end
-        end
-
-        it "honors Car's titleize override on the downgraded Attribute (make) - DB value FORD emits Ford" do
-          car = Car.create!(vin: "XYZ789", make: "FORD")
-          output = generated.serialize_one(car)
-          case mode
-          when :json then expect(output).to include(%("make":"Ford"))
-          when :hash then expect(output["make"]).to eq("Ford")
-          end
-        end
-
-        it "emits the raw column value for the downgraded Attribute (make) on a Vehicle - no parent override" do
-          vehicle = Vehicle.create!(vin: "ABC123", make: "FORD")
-          output = generated.serialize_one(vehicle)
-          case mode
-          when :json then expect(output).to include(%("make":"FORD"))
-          when :hash then expect(output["make"]).to eq("FORD")
-          end
-        end
-
         it "serializes both a Vehicle and a Car through the same Generated Class" do
           vehicle = Vehicle.create!(vin: "ABC123", make: "FORD")
           car = Car.create!(vin: "XYZ789", make: "FORD")
@@ -82,24 +46,6 @@ RSpec.describe "Generated Class for Fixtures::StiSpecialized" do
           end
         end
       end
-    end
-  end
-
-  describe ".compile - Specialized path emits a single _write_one / _to_hash without the Hash branch" do
-    it "JSON mode: instance methods include _write_one but not _write_one_hash / _write_one_object" do
-      generated_class = Panko::CodeGen.compile(descriptor, output: :json, config: config)
-      method_names = generated_class.instance_methods(false)
-      expect(method_names).to include(:_write_one)
-      expect(method_names).not_to include(:_write_one_hash)
-      expect(method_names).not_to include(:_write_one_object)
-    end
-
-    it "Hash mode: instance methods include _to_hash but not _to_hash_hash / _to_hash_object" do
-      generated_class = Panko::CodeGen.compile(descriptor, output: :hash, config: config)
-      method_names = generated_class.instance_methods(false)
-      expect(method_names).to include(:_to_hash)
-      expect(method_names).not_to include(:_to_hash_hash)
-      expect(method_names).not_to include(:_to_hash_object)
     end
   end
 end

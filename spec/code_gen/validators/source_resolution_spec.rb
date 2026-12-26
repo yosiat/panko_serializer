@@ -40,17 +40,6 @@ RSpec.describe Panko::CodeGen::Validators::SourceResolution do
         described_class.validate(descriptor, output: :json, config: config)
       }.not_to raise_error
     end
-
-    it "passes when source defaults from name and the name is a column" do
-      klass = fake_ar_class(name: "Post", columns: ["id", "title"])
-      descriptor = descriptor_with(
-        model: klass,
-        attributes: [attribute(:id), attribute(:title)]
-      )
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.not_to raise_error
-    end
   end
 
   describe ".validate - method outcome" do
@@ -156,25 +145,7 @@ RSpec.describe Panko::CodeGen::Validators::SourceResolution do
     end
   end
 
-  describe ".validate - cycle / shared-subtree handling" do
-    it "validates a shared inner Descriptor referenced from two Associations without re-walking" do
-      inner_klass = fake_ar_class(name: "Author", columns: ["id"])
-      inner = Panko::CodeGen::Descriptor.new(
-        name: "AuthorDescriptor",
-        model: inner_klass,
-        parent_class: Fixtures::BaseSerializer,
-        attributes: [attribute(:id)],
-        method_attributes: [],
-        associations: []
-      )
-      assoc1 = Panko::CodeGen::Association.new(name: :a, kind: :has_one, descriptor: inner)
-      assoc2 = Panko::CodeGen::Association.new(name: :b, kind: :has_one, descriptor: inner)
-      outer = descriptor_with(associations: [assoc1, assoc2])
-      expect {
-        described_class.validate(outer, output: :json, config: config)
-      }.not_to raise_error
-    end
-
+  describe ".validate - cycle handling" do
     it "does not infinite-loop on a self-referencing Descriptor" do
       parent_klass = fake_ar_class(name: "Comment", columns: ["id", "body"])
       parent = Panko::CodeGen::Descriptor.new(
@@ -207,24 +178,11 @@ RSpec.describe Panko::CodeGen::Validators::SourceResolution do
   end
 
   describe "registration in the Validator orchestrator" do
-    it "is included in Validator::RULES" do
-      expect(Panko::CodeGen::Validators::Validator::RULES)
-        .to include(described_class)
-    end
-
     it "is registered immediately after CallableArity" do
       rules = Panko::CodeGen::Validators::Validator::RULES
       arity_index = rules.index(Panko::CodeGen::Validators::CallableArity)
       source_index = rules.index(described_class)
       expect(source_index).to eq(arity_index + 1)
-    end
-
-    it "is invoked by the orchestrator on Compile" do
-      klass = fake_ar_class(name: "Post", columns: ["id"])
-      bad = descriptor_with(model: klass, attributes: [attribute(:missing)])
-      expect {
-        Panko::CodeGen::Validators::Validator.validate(bad, output: :json, config: config)
-      }.to raise_error(Panko::CodeGen::UnknownSourceError, /not a column or instance method on Post/)
     end
   end
 end

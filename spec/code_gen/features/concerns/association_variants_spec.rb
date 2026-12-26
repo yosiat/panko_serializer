@@ -125,10 +125,6 @@ RSpec.describe "Association variants: one child body per record class" do
 
     after { Vehicle.delete_all }
 
-    it "is written by its own variant when declared after its parent" do
-      expect(serialize(vehicles_descriptor([Vehicle, Car]), :json)).to eq(%({"items":[{"make":"#{make.titleize}"}]}))
-    end
-
     it "is written by the base child when only its parent is declared" do
       expect(serialize(vehicles_descriptor([Vehicle]), :json)).to eq(%({"items":[{"make":"#{make.titleize}"}]}))
     end

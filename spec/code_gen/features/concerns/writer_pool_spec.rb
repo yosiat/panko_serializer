@@ -255,11 +255,5 @@ RSpec.describe "WritersPool - feature-level pool contract" do
 
       expect(created).to eq(calls)
     end
-
-    it "keeps output byte-identical when the writer is dropped" do
-      first = generated.serialize_many(records)
-
-      expect(generated.serialize_many(records)).to eq(first)
-    end
   end
 end

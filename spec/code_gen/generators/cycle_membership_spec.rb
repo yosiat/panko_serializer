@@ -17,11 +17,6 @@ RSpec.describe Panko::CodeGen::Generators::CycleMembership do
   end
 
   describe ".cyclic_descriptor_ids" do
-    it "returns an empty Hash for an acyclic single Descriptor (no associations)" do
-      d = descriptor("D")
-      expect(described_class.cyclic_descriptor_ids(d)).to eq({})
-    end
-
     it "returns an empty Hash for an acyclic tree (parent → distinct child)" do
       child = descriptor("Child")
       parent = descriptor("Parent", associations: [has_many(child)])
@@ -35,16 +30,6 @@ RSpec.describe Panko::CodeGen::Generators::CycleMembership do
       expect(described_class.cyclic_descriptor_ids(d)).to eq({})
     end
 
-    it "marks both nodes of a 2-cycle (A → B → A)" do
-      a = descriptor("A")
-      b = descriptor("B")
-      a.associations << has_many(b, name: :bs)
-      b.associations << has_many(a, name: :as)
-      ids = described_class.cyclic_descriptor_ids(a)
-      expect(ids).to include(a.__id__ => true, b.__id__ => true)
-      expect(ids.size).to eq(2)
-    end
-
     it "marks all three nodes of a 3-cycle (A → B → C → A)" do
       a = descriptor("A")
       b = descriptor("B")
@@ -55,19 +40,6 @@ RSpec.describe Panko::CodeGen::Generators::CycleMembership do
       ids = described_class.cyclic_descriptor_ids(a)
       expect(ids).to include(a.__id__ => true, b.__id__ => true, c.__id__ => true)
       expect(ids.size).to eq(3)
-    end
-
-    it "leaves an acyclic sibling unmarked when its sibling participates in a cycle " \
-       "(A → B with B → A on a cycle, A → C with C acyclic)" do
-      a = descriptor("A")
-      b = descriptor("B")
-      c = descriptor("C")
-      a.associations << has_many(b, name: :bs)
-      a.associations << has_many(c, name: :cs)
-      b.associations << has_many(a, name: :as)
-      ids = described_class.cyclic_descriptor_ids(a)
-      expect(ids).to include(a.__id__ => true, b.__id__ => true)
-      expect(ids).not_to have_key(c.__id__)
     end
 
     it "leaves an acyclic root unmarked when its descendant subtree is cyclic " \

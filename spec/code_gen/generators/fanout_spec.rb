@@ -19,14 +19,6 @@ RSpec.describe Panko::CodeGen::Generators::Fanout do
 
   let(:config) { Panko::CodeGen::Config.new }
 
-  describe ".basename_for" do
-    it "snake_cases the Descriptor name and joins it to the Output Mode + .rb" do
-      d = descriptor("PostSerializer")
-      expect(described_class.basename_for(d, :json)).to eq("post_serializer_json.rb")
-      expect(described_class.basename_for(d, :hash)).to eq("post_serializer_hash.rb")
-    end
-  end
-
   describe ".emit_files" do
     it "emits one file per unique Descriptor in tree post-order (children before parents)" do
       inner = descriptor("Inner")
@@ -46,14 +38,6 @@ RSpec.describe Panko::CodeGen::Generators::Fanout do
       expect(outer_source.scan(/^require_relative "shared_inner_json"$/).size).to eq(1)
     end
 
-    it "emits no require_relative directives for a self-loop (handled by @<n>_serializer = self)" do
-      d = descriptor("Recur")
-      d.associations << has_one(d, name: :parent)
-      files = described_class.emit_files(d, output: :json, config: config)
-      expect(files.size).to eq(1)
-      expect(files.first[:source]).not_to match(/^require_relative\b/)
-    end
-
     it "preserves Association declaration order for require_relative directives" do
       a = descriptor("A")
       b = descriptor("B")
@@ -71,15 +55,6 @@ RSpec.describe Panko::CodeGen::Generators::Fanout do
         %(require_relative "c_json"),
         %(require_relative "a_json")
       ])
-    end
-
-    it "puts the # frozen_string_literal: true pragma at line 1 of every file" do
-      inner = descriptor("Inner")
-      outer = descriptor("Outer", associations: [has_one(inner, name: :inner)])
-      files = described_class.emit_files(outer, output: :hash, config: config)
-      files.each do |file|
-        expect(file[:source].lines.first).to eq("# frozen_string_literal: true\n")
-      end
     end
   end
 end

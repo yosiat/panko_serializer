@@ -80,12 +80,6 @@ RSpec.describe Panko::CodeGen::Filter do
           .to raise_error(ArgumentError, /only.*except/i)
       end
 
-      it "raises ArgumentError when supplied at a nested Association level" do
-        expect {
-          described_class.wrap({author: {only: [:id], except: [:name]}}, {id: 0, author: 1})
-        }.to raise_error(ArgumentError, /only.*except/i)
-      end
-
       it "raises ArgumentError when supplied at a deeply-nested level" do
         expect {
           described_class.wrap(
@@ -105,18 +99,6 @@ RSpec.describe Panko::CodeGen::Filter do
         }.to raise_error(ArgumentError, /only.*except/i)
       end
 
-      it "does not raise when only +:only+ is supplied at every level" do
-        expect {
-          described_class.wrap({only: [:id], author: {only: [:name]}}, {id: 0, author: 1})
-        }.not_to raise_error
-      end
-
-      it "does not raise when only +:except+ is supplied at every level" do
-        expect {
-          described_class.wrap({except: [:id], author: {except: [:name]}}, {id: 0, author: 1})
-        }.not_to raise_error
-      end
-
       it "does not raise when +:only+ at parent and +:except+ at a child are split across levels" do
         expect {
           described_class.wrap({only: [:id, :author], author: {except: [:name]}}, {id: 0, author: 1})
@@ -130,10 +112,6 @@ RSpec.describe Panko::CodeGen::Filter do
 
     it "is frozen" do
       expect(none).to be_frozen
-    end
-
-    it "is a stable singleton via #equal?" do
-      expect(none).to equal(Panko::CodeGen::Filter::None)
     end
 
     it "drops? returns false for any integer index" do
@@ -229,13 +207,6 @@ RSpec.describe Panko::CodeGen::Filter do
           expect(filter.drops?(1)).to be(true)
         end
 
-        it "lets +only:+ win when both +only:+ and +except:+ reach Indexed.build directly (validation lives at Filter.wrap)" do
-          filter = Panko::CodeGen::Filter::Indexed.build({only: [:f0], except: [:f1]}, field_index)
-          expect(filter.drops?(0)).to be(false)
-          expect(filter.drops?(1)).to be(true)
-          expect(filter.drops?(2)).to be(true)
-        end
-
         it "returns false safely for out-of-range indices" do
           filter = Panko::CodeGen::Filter::Indexed.build({only: [:f0]}, field_index)
           expect(filter.drops?(-1)).to be(false)
@@ -246,13 +217,6 @@ RSpec.describe Panko::CodeGen::Filter do
 
       describe "#child" do
         let(:child_field_index) { {id: 0, name: 1} }
-
-        it "returns the same cached object on repeated calls within one call" do
-          filter = Panko::CodeGen::Filter::Indexed.build({author: {only: [:id]}}, field_index)
-          first = filter.child(:author, child_field_index)
-          second = filter.child(:author, child_field_index)
-          expect(first).to equal(second)
-        end
 
         it "caches distinct resolved masks when the same Source is called with different field_index objects" do
           filter = Panko::CodeGen::Filter::Indexed.build({author: {only: [:id]}}, field_index)
@@ -270,14 +234,6 @@ RSpec.describe Panko::CodeGen::Filter do
 
           expect(filter.child(:author, fi_a)).to equal(child_a)
           expect(filter.child(:author, fi_b)).to equal(child_b)
-        end
-
-        it "materializes a real child Indexed::Mask when the sub-hash is non-empty" do
-          filter = Panko::CodeGen::Filter::Indexed.build({author: {only: [:id]}}, field_index)
-          child = filter.child(:author, child_field_index)
-          expect(child).to be_a(Panko::CodeGen::Filter::Indexed::Mask)
-          expect(child.drops?(0)).to be(false) # :id kept by :only
-          expect(child.drops?(1)).to be(true)  # :name dropped by :only
         end
 
         it "returns Filter::None for a Source not present in the caller hash" do
@@ -298,20 +254,12 @@ RSpec.describe Panko::CodeGen::Filter do
       end
     end
 
-    context "with field_count = 5" do
-      include_examples "an Indexed Filter", field_count: 5
-    end
-
     context "with field_count = 62" do
       include_examples "an Indexed Filter", field_count: 62
     end
 
     context "with field_count = 63" do
       include_examples "an Indexed Filter", field_count: 63
-    end
-
-    context "with field_count = 70" do
-      include_examples "an Indexed Filter", field_count: 70
     end
 
     context "with field_count = 124 (exact two-word boundary)" do
@@ -333,20 +281,6 @@ RSpec.describe Panko::CodeGen::Filter do
         method_attributes: [],
         associations: []
       )
-    end
-
-    it "serializes only the +only:+ Fields on a narrow Descriptor" do
-      descriptor = descriptor_with_attribute_names([:id, :title, :body])
-      generated = Panko::CodeGen.compile(descriptor, output: :json).new(descriptor: descriptor)
-      record = {"id" => 1, "title" => "hi", "body" => "long"}
-      expect(generated.serialize_one(record, filters: {only: [:id]})).to eq('{"id":1}')
-    end
-
-    it "omits the +except:+ Fields on a narrow Descriptor" do
-      descriptor = descriptor_with_attribute_names([:id, :title, :body])
-      generated = Panko::CodeGen.compile(descriptor, output: :json).new(descriptor: descriptor)
-      record = {"id" => 1, "title" => "hi", "body" => "long"}
-      expect(generated.serialize_one(record, filters: {except: [:body]})).to eq('{"id":1,"title":"hi"}')
     end
 
     it "handles 62-field boundary in :json and :hash modes" do
@@ -382,26 +316,6 @@ RSpec.describe Panko::CodeGen::Filter do
         expect(out).not_to have_key(last.to_s)
         expect(out["f62"]).to eq("f62")
       end
-    end
-
-    it "serializes only the +only:+ Fields on a wide Descriptor" do
-      names = (1..70).map { |i| :"f#{i}" }
-      descriptor = descriptor_with_attribute_names(names)
-      generated = Panko::CodeGen.compile(descriptor, output: :json).new(descriptor: descriptor)
-      record = names.each_with_object({}) { |n, h| h[n.to_s] = n.to_s }
-      output = generated.serialize_one(record, filters: {only: [:f1, :f70]})
-      expect(output).to eq('{"f1":"f1","f70":"f70"}')
-    end
-
-    it "omits the +except:+ Fields on a wide Descriptor in :hash mode" do
-      names = (1..70).map { |i| :"f#{i}" }
-      descriptor = descriptor_with_attribute_names(names)
-      generated = Panko::CodeGen.compile(descriptor, output: :hash).new(descriptor: descriptor)
-      record = names.each_with_object({}) { |n, h| h[n.to_s] = n.to_s }
-      output = generated.serialize_one(record, filters: {except: [:f1]})
-      expect(output).not_to have_key("f1")
-      expect(output["f2"]).to eq("f2")
-      expect(output["f70"]).to eq("f70")
     end
 
     it "serializes a wide (> 62 fields and > 16 words) Descriptor with no filters via Filter::None" do

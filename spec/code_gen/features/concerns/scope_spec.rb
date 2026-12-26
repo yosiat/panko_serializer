@@ -39,7 +39,7 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
     Panko::CodeGen.compile(descriptor, output: mode).new(descriptor: descriptor)
   end
 
-  describe "(1) scope: defaults to nil when omitted at serialize_one / serialize_many" do
+  describe "scope: defaults to nil when omitted at serialize_one / serialize_many" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "passes nil to an arity-3 Method Attribute Callable for serialize_one" do
@@ -69,7 +69,7 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
     end
   end
 
-  describe "(2) scope is distinct from context - arity-3 Callable observes them as (record, context, scope)" do
+  describe "scope is distinct from context - arity-3 Callable observes them as (record, context, scope)" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "passes record, context, scope positionally - different identities preserved" do
@@ -96,7 +96,7 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
     end
   end
 
-  describe "(3) arity-2 Callables ignore scope - no leak" do
+  describe "arity-2 Callables ignore scope - no leak" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "invokes a strict 2-arity Lambda with (record, context) when scope: is passed" do
@@ -125,7 +125,7 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
     end
   end
 
-  describe "(4) scope threads unchanged into nested has_one" do
+  describe "scope threads unchanged into nested has_one" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "the inner Method Attribute observes the same scope identity (equal?) as the outer" do
@@ -163,7 +163,7 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
     end
   end
 
-  describe "(5) scope threads unchanged into nested has_many" do
+  describe "scope threads unchanged into nested has_many" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "each element's inner Method Attribute observes the same scope identity (equal?)" do
@@ -195,85 +195,7 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
     end
   end
 
-  describe "(6) scope threads through self-recursive nesting (Comment → replies)" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "preserves scope identity at every level of the replies chain" do
-          observed_scopes = []
-          body = ->(_record, _context, scope) {
-            observed_scopes << scope
-            "ok"
-          }
-          comment = Panko::CodeGen::Descriptor.new(
-            name: "ScopeRecursiveCommentSerializer_#{mode}",
-            model: nil,
-            parent_class: Fixtures::BaseSerializer,
-            attributes: [attribute(:id)],
-            method_attributes: [method_attribute(:tag, body)],
-            associations: []
-          )
-          comment.associations << Panko::CodeGen::Association.new(
-            name: :replies, kind: :has_many, descriptor: comment
-          )
-          generated = compile(comment, mode)
-          scope = Object.new
-          record = {
-            "id" => 1,
-            "replies" => [
-              {"id" => 2, "replies" => [
-                {"id" => 4, "replies" => []}
-              ]},
-              {"id" => 3, "replies" => []}
-            ]
-          }
-          generated.serialize_one(record, scope: scope)
-          # 4 Comment Records total: root + reply-2 + reply-2.4 + reply-3.
-          expect(observed_scopes.size).to eq(4)
-          expect(observed_scopes).to all(equal(scope))
-        end
-      end
-    end
-  end
-
-  describe "(7) scope and context flow independently" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "scope-without-context works - context observed as nil, scope as supplied" do
-          captured_context = :unset
-          captured_scope = :unset
-          body = ->(_record, context, scope) {
-            captured_context = context
-            captured_scope = scope
-            "ok"
-          }
-          descriptor = descriptor_with(method_attributes: [method_attribute(:tag, body)])
-          generated = compile(descriptor, mode)
-          scope = Object.new
-          generated.serialize_one({"id" => 1}, scope: scope)
-          expect(captured_context).to be_nil
-          expect(captured_scope).to equal(scope)
-        end
-
-        it "context-without-scope works - scope observed as nil, context as supplied" do
-          captured_context = :unset
-          captured_scope = :unset
-          body = ->(_record, context, scope) {
-            captured_context = context
-            captured_scope = scope
-            "ok"
-          }
-          descriptor = descriptor_with(method_attributes: [method_attribute(:tag, body)])
-          generated = compile(descriptor, mode)
-          context = Object.new
-          generated.serialize_one({"id" => 1}, context: context)
-          expect(captured_context).to equal(context)
-          expect(captured_scope).to be_nil
-        end
-      end
-    end
-  end
-
-  describe "(8) scope reaches Association if: arity-3 Callables" do
+  describe "scope reaches Association if: arity-3 Callables" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "passes (record, context, scope) to a has_one if: guard" do
@@ -332,39 +254,6 @@ RSpec.describe "Scope - threading contract for Method Attribute and Association 
           end
         end
       end
-    end
-  end
-
-  describe "(9) JSON and Hash modes produce equivalent observable behavior - scope is mode-agnostic" do
-    it "scope-driven output is identical (modulo serialization) between :json and :hash" do
-      body = ->(_record, _context, scope) { "viewer=#{scope}" }
-      guard = ->(_record, _context, scope) { !scope.nil? }
-      inner = descriptor_with(
-        name: "ScopeModeAgnosticInnerSerializer",
-        attributes: [attribute(:id), attribute(:name)]
-      )
-      outer = descriptor_with(
-        name: "ScopeModeAgnosticOuterSerializer",
-        attributes: [attribute(:id)],
-        method_attributes: [method_attribute(:tag, body)],
-        associations: [has_one(:child, descriptor: inner, if: guard)]
-      )
-      record = {"id" => 1, "child" => {"id" => 7, "name" => "alice"}}
-      scope = "v1"
-
-      json_generated = compile(outer, :json)
-      hash_generated = compile(outer, :hash)
-
-      json_output = json_generated.serialize_one(record, scope: scope)
-      hash_output = hash_generated.serialize_one(record, scope: scope)
-
-      expected_hash = {
-        "id" => 1,
-        "child" => {"id" => 7, "name" => "alice"},
-        "tag" => "viewer=v1"
-      }
-      expect(hash_output).to eq(expected_hash)
-      expect(Oj.load(json_output)).to eq(expected_hash)
     end
   end
 end

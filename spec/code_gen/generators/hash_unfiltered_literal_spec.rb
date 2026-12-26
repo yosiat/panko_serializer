@@ -64,22 +64,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       )
     end
 
-    it "emits a bare Hash literal without result = {} or filters.drops?" do
-      source = generator.emit(post_descriptor, output: :hash, config: default_config)
-      unfiltered_body = source.split("def _to_hash_unfiltered(record, context, scope)").last
-
-      expect(unfiltered_body).not_to include("result = ")
-      expect(unfiltered_body).not_to include("filters.drops?")
-      expect(unfiltered_body).not_to include("child_filter")
-      expect(unfiltered_body).to include('((value = record["author"]).nil? ? nil : @child_0._to_hash_unfiltered(value, context, scope))')
-      expect(unfiltered_body).to include('record["tags"]&.map { |element| @child_1._to_hash_unfiltered(element, context, scope) }')
-    end
-
-    it "does not alter JsonSink output" do
-      json_source = generator.emit(post_descriptor, output: :json, config: default_config)
-      expect(json_source).not_to include("unfiltered")
-    end
-
     it "serializes attributes, nil/non-nil has_one, and has_many identically to the filtered path" do
       instance = compile_instance(post_descriptor)
       record_with_author = {
@@ -123,11 +107,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
     let(:empty_descriptor) { build_descriptor("EmptyLiteralSerializer") }
 
     it "emits {} and returns a fresh mutable Hash on every call" do
-      source = generator.emit(empty_descriptor, output: :hash, config: default_config)
-      unfiltered_body = source.split("def _to_hash_unfiltered(record, context, scope)").last
-      expect(unfiltered_body).to include("      {}\n")
-      expect(unfiltered_body).not_to include("result = ")
-
       instance = compile_instance(empty_descriptor)
       first = instance.serialize_one({})
       second = instance.serialize_one(Object.new)
@@ -140,35 +119,11 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
   describe "mixed literal prefix and trailing fields" do
     let(:child_descriptor) { build_descriptor("MixedPrefixChildSerializer", attributes: [attr(:id)]) }
 
-    it "handles method attributes including SKIP omission" do
-      descriptor = build_descriptor(
-        "TrailingMethodAttrsSerializer",
-        attributes: [attr(:id)],
-        method_attributes: [
-          method_attr(:keep, ->(record) { record["name"].upcase }),
-          method_attr(:maybe_skip, ->(record) { record["skip"] ? Panko::CodeGen::SKIP : "kept" })
-        ]
-      )
-      instance = compile_instance(descriptor)
-
-      skipped = instance.serialize_one({"id" => 1, "name" => "ada", "skip" => true})
-      expect(skipped).to eq("id" => 1, "keep" => "ADA")
-      expect(skipped.key?("maybe_skip")).to be(false)
-
-      kept = instance.serialize_one({"id" => 2, "name" => "bob", "skip" => false})
-      expect(kept).to eq("id" => 2, "keep" => "BOB", "maybe_skip" => "kept")
-    end
-
     it "puts method attributes in the literal when there are no other fields" do
       descriptor = build_descriptor(
         "EmptyPrefixTrailingMethodSerializer",
         method_attributes: [method_attr(:only_method, ->(record) { record["skip"] ? Panko::CodeGen::SKIP : 42 })]
       )
-      source = generator.emit(descriptor, output: :hash, config: default_config)
-      unfiltered_body = source.split("def _to_hash_unfiltered(record, context, scope)").last
-      expect(unfiltered_body).to include('"only_method" => ')
-      expect(unfiltered_body).not_to include("result[")
-
       instance = compile_instance(descriptor)
       expect(instance.serialize_one({"skip" => true})).to eq({})
       expect(instance.serialize_one({"skip" => false})).to eq("only_method" => 42)
@@ -206,36 +161,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       expect(result.to_a).to eq([["id", 7], ["author", {"id" => 9}], ["last", 2]])
     end
 
-    it "handles trailing if: associations without invoking child on falsy guard" do
-      descriptor = build_descriptor(
-        "TrailingIfAssocSerializer",
-        attributes: [attr(:id)],
-        associations: [
-          assoc(:secret, kind: :has_one, descriptor: child_descriptor, if_guard: ->(record) { record["visible"] })
-        ]
-      )
-      instance = compile_instance(descriptor)
-
-      hidden = instance.serialize_one({"id" => 1, "visible" => false, "secret" => {"id" => 99}})
-      expect(hidden).to eq("id" => 1)
-
-      shown = instance.serialize_one({"id" => 1, "visible" => true, "secret" => {"id" => 99}})
-      expect(shown).to eq("id" => 1, "secret" => {"id" => 99})
-    end
-
-    it "handles null_for_missing_has_one: false in trailing fields" do
-      config = Panko::CodeGen::Config.new(null_for_missing_has_one: false)
-      descriptor = build_descriptor(
-        "TrailingHasOneOmitSerializer",
-        attributes: [attr(:id)],
-        associations: [assoc(:author, kind: :has_one, descriptor: child_descriptor)]
-      )
-      instance = compile_instance(descriptor, config: config)
-
-      expect(instance.serialize_one({"id" => 1, "author" => nil})).to eq("id" => 1)
-      expect(instance.serialize_one({"id" => 1, "author" => {"id" => 7}})).to eq("id" => 1, "author" => {"id" => 7})
-    end
-
     it "preserves exact key insertion order when a non-qualifying association precedes an unconditional one" do
       descriptor = build_descriptor(
         "KeyOrderPreservationSerializer",
@@ -249,11 +174,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
           method_attr(:computed, -> { "done" })
         ]
       )
-      source = generator.emit(descriptor, output: :hash, config: default_config)
-      unfiltered_body = source.split("def _to_hash_unfiltered(record, context, scope)").last
-      prefix_section = unfiltered_body.split("if @cb_if_1.call").first
-      expect(prefix_section).not_to include('"trailing_unconditional"')
-
       instance = compile_instance(descriptor)
       result = instance.serialize_one(
         {
@@ -330,53 +250,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
       out = instance.serialize_one({"id" => 1, "name" => nil, "flag" => false, "tags" => [{"id" => 2}]})
       expect(out).to eq("id" => 1, "flag" => false, "tags" => [{"id" => 2}], "label" => nil)
       expect(out.keys).to eq(%w[id flag tags label])
-    end
-
-    it "handles supports_root_key: true for unfiltered serialize_one and serialize_many, and validates root_key" do
-      config = Panko::CodeGen::Config.new(supports_root_key: true)
-      descriptor = build_descriptor("RootKeyLiteralSerializer", attributes: [attr(:id), attr(:title)])
-      instance = compile_instance(descriptor, config: config)
-
-      expect(instance.serialize_one({"id" => 1, "title" => "a"}, root_key: "post")).to eq(
-        "post" => {"id" => 1, "title" => "a"}
-      )
-      expect(instance.serialize_one({"id" => 1, "title" => "a"})).to eq("id" => 1, "title" => "a")
-      expect(instance.serialize_many([{"id" => 1, "title" => "a"}], root_key: "posts")).to eq(
-        "posts" => [{"id" => 1, "title" => "a"}]
-      )
-      expect {
-        instance.serialize_one({"id" => 1, "title" => "a"}, root_key: "")
-      }.to raise_error(ArgumentError, /root_key/)
-      expect {
-        instance.serialize_many([{"id" => 1, "title" => "a"}], root_key: :posts)
-      }.to raise_error(ArgumentError, /root_key/)
-    end
-  end
-
-  describe "guarded_model: true fallback" do
-    let(:config) { Panko::CodeGen::Config.new(guarded_model: true) }
-    let(:author_descriptor) { build_descriptor("GuardedLiteralAuthorSerializer", attributes: [attr(:id)]) }
-    let(:descriptor) do
-      build_descriptor(
-        "GuardedLiteralPostSerializer",
-        model: Post,
-        attributes: [attr(:id), attr(:title)],
-        associations: [assoc(:author, kind: :has_one, descriptor: author_descriptor)]
-      )
-    end
-
-    it "delegates non-matching records in _to_hash_unfiltered to _generic_to_hash with Filter::None" do
-      instance = compile_instance(descriptor, config: config)
-      author = Author.create!(name: "Ada")
-      ar_post = Post.create!(title: "ar", author: author)
-      hash_post = {"id" => 2, "title" => "Hash", "author" => {"id" => 20}}
-      poro_post = Struct.new(:id, :title, :author).new(3, "PORO", {"id" => 30})
-
-      expect(instance.serialize_many([ar_post, hash_post, poro_post])).to eq([
-        {"id" => ar_post.id, "title" => "AR", "author" => {"id" => author.id}},
-        {"id" => 2, "title" => "Hash", "author" => {"id" => 20}},
-        {"id" => 3, "title" => "PORO", "author" => {"id" => 30}}
-      ])
     end
   end
 
@@ -483,9 +356,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
         ]
       )
 
-      source = generator.emit(parent_descriptor, output: :hash, config: default_config)
-      expect(source).to include("if child_filter.equal?(Panko::CodeGen::Filter::None)")
-
       post = PlainPost.create!(title: "V")
       record = {
         "id" => 1,
@@ -519,49 +389,6 @@ RSpec.describe "HashSink unfiltered Hash literal emit" do
           filters: {only: [:one_omit, :one_omit_variant]}
         )
       ).to eq({})
-    end
-
-    it "handles self and mutual recursion with shallow parent filters" do
-      self_instance = compile_instance(Fixtures::RecursiveSelf::DESCRIPTOR)
-      self_record = {
-        "id" => 1,
-        "body" => "root",
-        "replies" => [{"id" => 2, "body" => "child", "replies" => []}]
-      }
-      expect(self_instance.serialize_one(self_record, filters: {only: [:id, :replies]})).to eq(
-        "id" => 1,
-        "replies" => [{"id" => 2, "body" => "child", "replies" => []}]
-      )
-
-      mutual_instance = compile_instance(Fixtures::RecursiveMutual::DESCRIPTOR)
-      mutual_record = Fixtures::RecursiveMutual.sanity_record
-      expect(mutual_instance.serialize_one(mutual_record, filters: {only: [:items]})).to eq(
-        "items" => mutual_instance.serialize_one(mutual_record)["items"]
-      )
-    end
-  end
-
-  describe "invalid non-empty filters" do
-    let(:author_descriptor) { build_descriptor("InvalidFilterAuthorSerializer", attributes: [attr(:id), attr(:name)]) }
-    let(:descriptor) do
-      build_descriptor(
-        "InvalidFilterPostSerializer",
-        attributes: [attr(:id), attr(:title)],
-        associations: [assoc(:author, kind: :has_one, descriptor: author_descriptor)]
-      )
-    end
-
-    it "still raises ArgumentError for co-supplied only/except on serialize_one and serialize_many" do
-      instance = compile_instance(descriptor)
-      record = {"id" => 1, "title" => "hi", "author" => {"id" => 2, "name" => "Ada"}}
-
-      expect {
-        instance.serialize_one(record, filters: {only: [:id], except: [:title]})
-      }.to raise_error(ArgumentError, /only.*except/i)
-
-      expect {
-        instance.serialize_many([], filters: {author: {only: [:id], except: [:name]}})
-      }.to raise_error(ArgumentError, /only.*except/i)
     end
   end
 

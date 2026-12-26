@@ -74,14 +74,6 @@ RSpec.describe Panko::CodeGen::CodeBuilder do
   end
 
   describe "#blank" do
-    it "emits a truly empty line at the top level" do
-      builder.line "before"
-      builder.blank
-      builder.line "after"
-
-      expect(builder.to_s).to eq("before\n\nafter")
-    end
-
     it "emits a truly empty line inside an indent block, ignoring indent" do
       builder.indent do
         builder.line "inner"

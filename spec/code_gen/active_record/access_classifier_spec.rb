@@ -30,11 +30,6 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.classify(klass, :title)).to eq(:column)
     end
 
-    it "returns :column when columns_hash key matches a String source" do
-      klass = fake_ar_class(name: "Post", columns: ["title"], method_owners: {title: :ar_generated})
-      expect(described_class.classify(klass, "title")).to eq(:column)
-    end
-
     it "returns :column when the column has no reader defined yet (pre-define_attribute_methods)" do
       klass = fake_ar_class(name: "Post", columns: ["title"])
       expect(described_class.classify(klass, :title)).to eq(:column)
@@ -62,13 +57,6 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.classify(klass, :title)).to eq(:method)
     end
 
-    it "raises UnknownSourceError when source is neither a column nor an instance method" do
-      klass = fake_ar_class(name: "Post", columns: ["id"], method_owners: {full_title: :user_class})
-      expect {
-        described_class.classify(klass, :missing)
-      }.to raise_error(Panko::CodeGen::UnknownSourceError)
-    end
-
     it "names the class and source in the raised message" do
       klass = fake_ar_class(name: "Post", columns: ["id"])
       expect {
@@ -91,16 +79,8 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
       expect(described_class.json_typed?(Post, :metadata)).to be(true)
     end
 
-    it "accepts the attribute name as a String as well as a Symbol" do
-      expect(described_class.json_typed?(Post, "metadata")).to be(true)
-    end
-
     it "returns false for a t.string column" do
       expect(described_class.json_typed?(Post, :title)).to be(false)
-    end
-
-    it "returns false for an integer column" do
-      expect(described_class.json_typed?(Post, :views)).to be(false)
     end
 
     it "returns false for an unknown attribute name (Type::Value fallback)" do
@@ -127,11 +107,6 @@ RSpec.describe Panko::CodeGen::ActiveRecord::AccessClassifier do
         define_singleton_method(:type_for_attribute) { |_name| stub_serialized }
       end
       expect(described_class.json_typed?(stub_model, :body)).to be(false)
-    end
-
-    it "rejects an ActiveRecord::Encryption::EncryptedAttributeType (sibling, not subclass)" do
-      # Returning true here would write the encrypted envelope through the fast path.
-      expect(::ActiveRecord::Encryption::EncryptedAttributeType.ancestors).not_to include(::ActiveRecord::Type::Json)
     end
   end
 

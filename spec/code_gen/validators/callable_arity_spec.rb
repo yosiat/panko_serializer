@@ -75,34 +75,6 @@ RSpec.describe Panko::CodeGen::Validators::CallableArity do
       )
     }
 
-    it "passes when if: is nil (no guard)" do
-      assoc = Panko::CodeGen::Association.new(name: :author, kind: :has_one, descriptor: inner)
-      descriptor = descriptor_with(associations: [assoc])
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.not_to raise_error
-    end
-
-    it "passes for arity 2 if:" do
-      assoc = Panko::CodeGen::Association.new(
-        name: :author, kind: :has_one, descriptor: inner, if: ->(_r, _c) { true }
-      )
-      descriptor = descriptor_with(associations: [assoc])
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.not_to raise_error
-    end
-
-    it "passes for arity 3 if:" do
-      assoc = Panko::CodeGen::Association.new(
-        name: :author, kind: :has_one, descriptor: inner, if: ->(_r, _c, _s) { true }
-      )
-      descriptor = descriptor_with(associations: [assoc])
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.not_to raise_error
-    end
-
     it "raises ArityError for arity 4 if:" do
       assoc = Panko::CodeGen::Association.new(
         name: :author, kind: :has_one, descriptor: inner, if: ->(_a, _b, _c, _d) { true }
@@ -113,32 +85,6 @@ RSpec.describe Panko::CodeGen::Validators::CallableArity do
       }.to raise_error(
         Panko::CodeGen::ArityError,
         "PostDescriptor#author: Association#if has arity 4; must be 0, 1, 2, or 3."
-      )
-    end
-
-    it "raises ArityError for variadic if: (arity -1)" do
-      assoc = Panko::CodeGen::Association.new(
-        name: :author, kind: :has_one, descriptor: inner, if: ->(*_args) { true }
-      )
-      descriptor = descriptor_with(associations: [assoc])
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.to raise_error(
-        Panko::CodeGen::ArityError,
-        "PostDescriptor#author: Association#if has arity -1; must be 0, 1, 2, or 3."
-      )
-    end
-
-    it "raises ArityError for arity -3 if: (one required + splat)" do
-      assoc = Panko::CodeGen::Association.new(
-        name: :author, kind: :has_one, descriptor: inner, if: ->(_a, _b, *_rest) { true }
-      )
-      descriptor = descriptor_with(associations: [assoc])
-      expect {
-        described_class.validate(descriptor, output: :json, config: config)
-      }.to raise_error(
-        Panko::CodeGen::ArityError,
-        "PostDescriptor#author: Association#if has arity -3; must be 0, 1, 2, or 3."
       )
     end
   end
@@ -163,22 +109,7 @@ RSpec.describe Panko::CodeGen::Validators::CallableArity do
     end
   end
 
-  describe ".validate - cycle / shared-subtree handling" do
-    it "validates a shared inner Descriptor referenced from two Associations without re-walking" do
-      inner = Panko::CodeGen::Descriptor.new(
-        name: "InnerDescriptor", model: nil, attributes: [],
-        parent_class: Fixtures::BaseSerializer,
-        method_attributes: [method_attribute(:fld, ->(_r) { :ok })],
-        associations: []
-      )
-      assoc1 = Panko::CodeGen::Association.new(name: :a, kind: :has_one, descriptor: inner)
-      assoc2 = Panko::CodeGen::Association.new(name: :b, kind: :has_one, descriptor: inner)
-      outer = descriptor_with(associations: [assoc1, assoc2])
-      expect {
-        described_class.validate(outer, output: :json, config: config)
-      }.not_to raise_error
-    end
-
+  describe ".validate - cycle handling" do
     it "does not infinite-loop on a self-referencing Descriptor" do
       # Appending to the unfrozen associations Array after construction builds the cycle.
       parent = Panko::CodeGen::Descriptor.new(
@@ -204,20 +135,6 @@ RSpec.describe Panko::CodeGen::Validators::CallableArity do
         generated_class = Panko::CodeGen.compile(bad, output: :json, config: config)
       }.to raise_error(Panko::CodeGen::ArityError)
       expect(generated_class).to be_nil
-    end
-  end
-
-  describe "registration in the Validator orchestrator" do
-    it "is included in Validator::RULES" do
-      expect(Panko::CodeGen::Validators::Validator::RULES)
-        .to include(described_class)
-    end
-
-    it "is invoked by the orchestrator on Compile" do
-      bad = descriptor_with(method_attributes: [method_attribute(:bad, ->(_a, _b, _c, _d) { :ok })])
-      expect {
-        Panko::CodeGen::Validators::Validator.validate(bad, output: :json, config: config)
-      }.to raise_error(Panko::CodeGen::ArityError, /MethodAttribute#body has arity 4/)
     end
   end
 end

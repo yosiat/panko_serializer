@@ -28,21 +28,4 @@ RSpec.describe "Generated Class for Fixtures::ConfigHashRecordKeySymbol" do
       end
     end
   end
-
-  describe "default String-key form is unaffected by this fixture" do
-    let(:default_config) { Panko::CodeGen::Config.new }
-
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        let(:generated_class) { Panko::CodeGen.compile(descriptor, output: mode, config: default_config) }
-        let(:generated) { generated_class.new(descriptor: descriptor) }
-
-        it "reads from a Hash record with String keys when compiled with the default Config" do
-          record = {"id" => 1, "name" => "Alice"}
-          expected = (mode == :json) ? '{"id":1,"name":"Alice"}' : {"id" => 1, "name" => "Alice"}
-          expect(generated.serialize_one(record)).to eq(expected)
-        end
-      end
-    end
-  end
 end

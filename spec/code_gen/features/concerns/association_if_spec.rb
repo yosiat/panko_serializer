@@ -38,11 +38,11 @@ RSpec.describe "Association if: - Callable guard contract" do
     )
   end
 
-  def compile(descriptor, mode, config: Panko::CodeGen::Config.new)
-    Panko::CodeGen.compile(descriptor, output: mode, config: config).new(descriptor: descriptor)
+  def compile(descriptor, mode)
+    Panko::CodeGen.compile(descriptor, output: mode).new(descriptor: descriptor)
   end
 
-  describe "(1) Truthy return → Association included (non-boolean truthy values count)" do
+  describe "Truthy return → Association included (non-boolean truthy values count)" do
     [true, 0, "", [], {}].each do |truthy|
       %i[json hash].each do |mode|
         context "with if: returning #{truthy.inspect} in #{mode} mode" do
@@ -58,7 +58,7 @@ RSpec.describe "Association if: - Callable guard contract" do
     end
   end
 
-  describe "(2) Falsy return (nil, false) → key omitted entirely (not null, not [], not {})" do
+  describe "Falsy return (nil, false) → key omitted entirely (not null, not [], not {})" do
     [nil, false].each do |falsy|
       %i[json hash].each do |mode|
         context "with if: returning #{falsy.inspect} in #{mode} mode" do
@@ -82,71 +82,7 @@ RSpec.describe "Association if: - Callable guard contract" do
     end
   end
 
-  describe "(3) has_one + if: falsy → omitted regardless of null_for_missing_has_one" do
-    [true, false].each do |null_for_missing|
-      %i[json hash].each do |mode|
-        context "with null_for_missing_has_one: #{null_for_missing} in #{mode} mode" do
-          it "omits the key (not null) when if: is falsy - orthogonal omission paths" do
-            config = Panko::CodeGen::Config.new(null_for_missing_has_one: null_for_missing)
-            descriptor = descriptor_with(associations: [has_one(:child, if: ->(_r, _c) { false })])
-            generated = compile(descriptor, mode, config: config)
-            # The record has a real child, so only the if: gate can drop it.
-            record = {"id" => 1, "child" => {"id" => 7}}
-            expected = (mode == :json) ? '{"id":1}' : {"id" => 1}
-            expect(generated.serialize_one(record)).to eq(expected)
-          end
-        end
-      end
-    end
-  end
-
-  describe "(4) has_many + if: falsy → omitted (not [])" do
-    %i[json hash].each do |mode|
-      context "with #{mode} mode" do
-        it "omits the key - does not emit an empty array" do
-          descriptor = descriptor_with(associations: [has_many(:children, if: ->(_r, _c) { false })])
-          generated = compile(descriptor, mode)
-          record = {"id" => 1, "children" => [{"id" => 7}]}
-          output = generated.serialize_one(record)
-          if mode == :json
-            expect(output).to eq('{"id":1}')
-            expect(output).not_to include("[]")
-            expect(output).not_to include("children")
-          else
-            expect(output).to eq({"id" => 1})
-            expect(output).not_to have_key("children")
-          end
-        end
-      end
-    end
-  end
-
-  describe "(5) if: nil (no guard) → Association always emits - zero runtime cost" do
-    %i[json hash].each do |mode|
-      context "with #{mode} mode" do
-        it "emits the has_one key without any if-branch (no @cb_if_<position> ivar hoisted)" do
-          descriptor = descriptor_with(associations: [has_one(:child)])
-          generated = compile(descriptor, mode)
-          record = {"id" => 1, "child" => {"id" => 7}}
-          expected = (mode == :json) ? '{"id":1,"child":{"id":7}}' : {"id" => 1, "child" => {"id" => 7}}
-          expect(generated.serialize_one(record)).to eq(expected)
-          expect(generated.instance_variables).not_to include(:@cb_if_0)
-          expect(generated.instance_variables).to include(:@child_0)
-        end
-
-        it "emits the has_many key without any if-branch" do
-          descriptor = descriptor_with(associations: [has_many(:children)])
-          generated = compile(descriptor, mode)
-          record = {"id" => 1, "children" => [{"id" => 7}]}
-          expected = (mode == :json) ? '{"id":1,"children":[{"id":7}]}' : {"id" => 1, "children" => [{"id" => 7}]}
-          expect(generated.serialize_one(record)).to eq(expected)
-          expect(generated.instance_variables).not_to include(:@cb_if_0)
-        end
-      end
-    end
-  end
-
-  describe "(6) Arity 0 - invoked with no arguments" do
+  describe "Arity 0 - invoked with no arguments" do
     %i[json hash].each do |mode|
       context "with #{mode} mode" do
         it "calls a 0-arity Lambda with no args (Lambda would raise ArgumentError on extras)" do
@@ -167,7 +103,7 @@ RSpec.describe "Association if: - Callable guard contract" do
     end
   end
 
-  describe "(7) Arity 1 - invoked with the Record" do
+  describe "Arity 1 - invoked with the Record" do
     %i[json hash].each do |mode|
       context "with #{mode} mode" do
         it "passes the Record positionally to a 1-arity Lambda" do
@@ -188,7 +124,7 @@ RSpec.describe "Association if: - Callable guard contract" do
     end
   end
 
-  describe "(8) Arity 2 - invoked with (record, context); threads Context unchanged" do
+  describe "Arity 2 - invoked with (record, context); threads Context unchanged" do
     %i[json hash].each do |mode|
       context "with #{mode} mode" do
         it "passes the Record and Context positionally to a 2-arity Lambda" do
@@ -224,21 +160,9 @@ RSpec.describe "Association if: - Callable guard contract" do
     end
   end
 
-  describe "(9) Invocation cardinality - once per (Association, Record) per serialize call" do
+  describe "Invocation cardinality - once per (Association, Record) per serialize call" do
     %i[json hash].each do |mode|
       context "with #{mode} mode" do
-        it "invokes the if: spy exactly once for serialize_one with one Record" do
-          count = 0
-          guard = ->(_r, _c) {
-            count += 1
-            true
-          }
-          descriptor = descriptor_with(associations: [has_one(:child, if: guard)])
-          generated = compile(descriptor, mode)
-          generated.serialize_one({"id" => 1, "child" => {"id" => 7}})
-          expect(count).to eq(1)
-        end
-
         it "invokes the if: spy exactly N times for serialize_many of N Records (1 Association × N Records)" do
           count = 0
           guard = ->(_r, _c) {

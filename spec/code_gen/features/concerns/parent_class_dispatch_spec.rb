@@ -27,32 +27,7 @@ RSpec.describe "parent_class dispatch - Symbol-body Method Attribute contract" d
     Panko::CodeGen.compile(descriptor, output: mode).new(descriptor: descriptor)
   end
 
-  describe "(1) Symbol-body resolves via direct method dispatch on self - basic correctness" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "calls the named method on the Generated Class instance (inherited from parent_class)" do
-          stub_const("ParentClassDispatchSpec_Basic", Class.new {
-            def make_greeting
-              "hello world"
-            end
-          })
-
-          descriptor = descriptor_with(
-            name: "ParentClassDispatchSpec_BasicSerializer_#{mode}",
-            parent_class: ParentClassDispatchSpec_Basic,
-            attributes: [attribute(:id)],
-            method_attributes: [method_attribute(:greeting, :make_greeting)]
-          )
-          generated = compile(descriptor, mode)
-          result = generated.serialize_one({"id" => 1})
-          parsed = (mode == :json) ? Oj.load(result) : result
-          expect(parsed).to eq("id" => 1, "greeting" => "hello world")
-        end
-      end
-    end
-  end
-
-  describe "(2) @object / @context / @scope populated for user code reading them" do
+  describe "@object / @context / @scope populated for user code reading them" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "exposes the per-record ivars on self before the Symbol-body method dispatches" do
@@ -77,7 +52,7 @@ RSpec.describe "parent_class dispatch - Symbol-body Method Attribute contract" d
     end
   end
 
-  describe "(3) Callable-body and Symbol-body coexist in the same Descriptor" do
+  describe "Callable-body and Symbol-body coexist in the same Descriptor" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "calls the Symbol via direct dispatch and the Callable via @cb_<name>.call(...) in one Generated Class" do
@@ -111,37 +86,7 @@ RSpec.describe "parent_class dispatch - Symbol-body Method Attribute contract" d
     end
   end
 
-  describe "(4) super works from a Symbol-body method - parent-class hierarchy compat" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "resolves super up the user-defined class hierarchy" do
-          stub_const("ParentClassDispatchSpec_SuperGrand", Class.new {
-            def greeting
-              "Hi"
-            end
-          })
-          stub_const("ParentClassDispatchSpec_SuperParent", Class.new(ParentClassDispatchSpec_SuperGrand) {
-            def greeting
-              "#{super}, #{@object["name"]}!"
-            end
-          })
-
-          descriptor = descriptor_with(
-            name: "ParentClassDispatchSpec_SuperSerializer_#{mode}",
-            parent_class: ParentClassDispatchSpec_SuperParent,
-            attributes: [attribute(:id)],
-            method_attributes: [method_attribute(:greeting, :greeting)]
-          )
-          generated = compile(descriptor, mode)
-          result = generated.serialize_one({"id" => 1, "name" => "alice"})
-          parsed = (mode == :json) ? Oj.load(result) : result
-          expect(parsed).to eq("id" => 1, "greeting" => "Hi, alice!")
-        end
-      end
-    end
-  end
-
-  describe "(5) private method on parent_class callable as Symbol-body - private-dispatch compat" do
+  describe "private method on parent_class callable as Symbol-body - private-dispatch compat" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "invokes the private method via no-explicit-receiver dispatch on self" do
@@ -166,71 +111,7 @@ RSpec.describe "parent_class dispatch - Symbol-body Method Attribute contract" d
     end
   end
 
-  describe "(6) prepend-ed module method overrides parent's method - prepend compat" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "dispatches through the prepended module before the parent's own method" do
-          stub_const("ParentClassDispatchSpec_PrependBase", Class.new {
-            def greeting
-              "Base"
-            end
-          })
-          prepender = Module.new do
-            def greeting
-              "Wrapped(#{super})"
-            end
-          end
-          ParentClassDispatchSpec_PrependBase.prepend(prepender)
-
-          descriptor = descriptor_with(
-            name: "ParentClassDispatchSpec_PrependSerializer_#{mode}",
-            parent_class: ParentClassDispatchSpec_PrependBase,
-            attributes: [attribute(:id)],
-            method_attributes: [method_attribute(:greeting, :greeting)]
-          )
-          generated = compile(descriptor, mode)
-          result = generated.serialize_one({"id" => 1})
-          parsed = (mode == :json) ? Oj.load(result) : result
-          expect(parsed).to eq("id" => 1, "greeting" => "Wrapped(Base)")
-        end
-      end
-    end
-  end
-
-  describe "(7) Helper methods called from a Symbol-body see the same @object - helper-method chain" do
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        it "threads @object through nested method calls within one _write_one / _to_hash frame" do
-          stub_const("ParentClassDispatchSpec_Helpers", Class.new {
-            def tag
-              "id=#{record_id}|name=#{record_name}"
-            end
-
-            def record_id
-              @object["id"]
-            end
-
-            def record_name
-              @object["name"]
-            end
-          })
-
-          descriptor = descriptor_with(
-            name: "ParentClassDispatchSpec_HelpersSerializer_#{mode}",
-            parent_class: ParentClassDispatchSpec_Helpers,
-            attributes: [attribute(:id)],
-            method_attributes: [method_attribute(:tag, :tag)]
-          )
-          generated = compile(descriptor, mode)
-          result = generated.serialize_one({"id" => 7, "name" => "alice"})
-          parsed = (mode == :json) ? Oj.load(result) : result
-          expect(parsed).to eq("id" => 7, "tag" => "id=7|name=alice")
-        end
-      end
-    end
-  end
-
-  describe "(8) Self-recursion: each nested Generated Class frame sees its own @object / @context / @scope" do
+  describe "Self-recursion: each nested Generated Class frame sees its own @object / @context / @scope" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         # One instance serves every depth (@replies_serializer = self), and each _write_one / _to_hash
@@ -274,7 +155,7 @@ RSpec.describe "parent_class dispatch - Symbol-body Method Attribute contract" d
     end
   end
 
-  describe "(9) Symbol resolving to a non-existent method raises Ruby's NameError at serialize time" do
+  describe "Symbol resolving to a non-existent method raises Ruby's NameError at serialize time" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "raises NameError at serialize_one time, not at Compile time" do

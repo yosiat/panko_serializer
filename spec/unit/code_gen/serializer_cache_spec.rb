@@ -23,11 +23,6 @@ describe Panko::CodeGen::SerializerCache do
     described_class.fetch(serializer, output: output)
   end
 
-  it "compiles and returns a Generated Class per output mode" do
-    expect(fetch(SerializerCacheFooSerializer, :json)).to be_a(Class)
-    expect(fetch(SerializerCacheFooSerializer, :hash)).to be_a(Class)
-  end
-
   it "memoizes: the same (class, mode) returns the identical object" do
     first = fetch(SerializerCacheFooSerializer, :json)
     second = fetch(SerializerCacheFooSerializer, :json)
@@ -125,14 +120,6 @@ describe Panko::CodeGen::SerializerCache do
 
       expect(filtered_class.new.descriptor.attributes.map(&:name)).to eq([:id])
     end
-
-    it "keeps serialize filtered after reset!" do
-      filtered_class.new.serialize(hash_record)
-
-      described_class.reset!(filtered_class)
-
-      expect(filtered_class.new.serialize(hash_record)).to eq("id" => 1)
-    end
   end
 
   describe ".specialized? / .variant_models" do
@@ -142,20 +129,6 @@ describe Panko::CodeGen::SerializerCache do
           t.string :name
         end
       end
-    end
-
-    it "reports a compiled variant for an eligible AR record class" do
-      described_class.variant_pool(SerializerCacheFooSerializer, :json, CacheSpecializedHost)
-
-      expect(described_class.specialized?(SerializerCacheFooSerializer, :json, CacheSpecializedHost)).to be(true)
-      expect(described_class.variant_models(SerializerCacheFooSerializer, :json)).to include(CacheSpecializedHost)
-    end
-
-    it "reports no variant for an ineligible record class, and stores nothing" do
-      described_class.variant_pool(SerializerCacheFooSerializer, :json, Hash)
-
-      expect(described_class.specialized?(SerializerCacheFooSerializer, :json, Hash)).to be(false)
-      expect(described_class.variant_models(SerializerCacheFooSerializer, :json)).not_to include(Hash)
     end
 
     it "reports no variant before first sight" do

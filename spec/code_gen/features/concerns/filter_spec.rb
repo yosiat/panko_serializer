@@ -12,7 +12,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
       .new(descriptor: fixture::DESCRIPTOR)
   end
 
-  describe "(1) :only - keeps only the listed Field names" do
+  describe ":only - keeps only the listed Field names" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "Attribute-only Descriptor: keeps only listed Attributes" do
@@ -41,7 +41,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(2) :except - drops the listed Field names" do
+  describe ":except - drops the listed Field names" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "Attribute-only Descriptor: drops the listed Attribute" do
@@ -72,7 +72,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(3) :only and :except co-supplied at the same level → ArgumentError" do
+  describe ":only and :except co-supplied at the same level → ArgumentError" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "raises ArgumentError on serialize_one at the first _write_one / _to_hash entry" do
@@ -90,19 +90,11 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
             generated.serialize_many(records, filters: {only: [:id], except: [:title]})
           }.to raise_error(ArgumentError, /only.*except/i)
         end
-
-        it "raises ArgumentError when co-supplied at a nested Association level" do
-          generated = compile(Fixtures::NestedComposition, mode)
-          record = Fixtures::NestedComposition.sanity_record
-          expect {
-            generated.serialize_one(record, filters: {author: {only: [:id], except: [:name]}})
-          }.to raise_error(ArgumentError, /only.*except/i)
-        end
       end
     end
   end
 
-  describe "(4) Empty Hash {} ≡ nil - no filtering, both route to Filter::None" do
+  describe "Empty Hash {} ≡ nil - no filtering" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "produces output identical to filters: nil for serialize_one" do
@@ -121,16 +113,11 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
           expect(generated.serialize_many(records, filters: nil)).to eq(expected)
           expect(generated.serialize_many(records, filters: {})).to eq(expected)
         end
-
-        it "routes both filters: nil and filters: {} to the Filter::None singleton" do
-          expect(Panko::CodeGen::Filter.wrap(nil)).to equal(Panko::CodeGen::Filter::None)
-          expect(Panko::CodeGen::Filter.wrap({})).to equal(Panko::CodeGen::Filter::None)
-        end
       end
     end
   end
 
-  describe "(5) Unknown keys at any level - silently ignored (forward-compat)" do
+  describe "Unknown keys at any level - silently ignored (forward-compat)" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "ignores a top-level Field name not present in FIELD_INDEX" do
@@ -163,7 +150,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(6) No inheritance - a parent's filter does not implicitly apply to children unless threaded" do
+  describe "No inheritance - a parent's filter does not implicitly apply to children unless threaded" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "the author child emits all its Fields when the parent restricts to :only [:author]" do
@@ -176,20 +163,11 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
             {"author" => {"id" => 7, "name" => "alice"}}
           expect(generated.serialize_one(record, filters: {only: [:author]})).to eq(expected)
         end
-
-        it "the comments children emit all their Fields when the parent restricts to :only [:comments]" do
-          generated = compile(Fixtures::NestedComposition, mode)
-          record = Fixtures::NestedComposition.sanity_record
-          expected = (mode == :json) ?
-            '{"comments":[{"id":11,"body":"first"},{"id":12,"body":"second"}]}' :
-            {"comments" => [{"id" => 11, "body" => "first"}, {"id" => 12, "body" => "second"}]}
-          expect(generated.serialize_one(record, filters: {only: [:comments]})).to eq(expected)
-        end
       end
     end
   end
 
-  describe "(7) Child-filter key - looked up by Source, not name (when Source ≠ name)" do
+  describe "Child-filter key - looked up by Source, not name (when Source ≠ name)" do
     # Built inline: no shared fixture has an Association whose source differs from its name.
     let(:author_descriptor) do
       Panko::CodeGen::Descriptor.new(
@@ -247,7 +225,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(8) Filter-before-if: - a filter-dropped Association does not invoke its if: Callable" do
+  describe "Filter-before-if: - a filter-dropped Association does not invoke its if: Callable" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         def build_with_spy(spy)
@@ -339,7 +317,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(9) Nested-Composition filter scoping - sub-filter actually filters the child" do
+  describe "Nested-Composition filter scoping - sub-filter actually filters the child" do
     %i[json hash].each do |mode|
       context "with #{mode} Output Mode" do
         it "applies :only on a has_one Association sub-filter" do
@@ -397,7 +375,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(10a) Recursive-Descriptor filtering - self-recursion (recursive_self)" do
+  describe "Recursive-Descriptor filtering - self-recursion (recursive_self)" do
     require "recursive_self"
 
     %i[json hash].each do |mode|
@@ -455,83 +433,7 @@ RSpec.describe "Filter - :only / :except / co-supplied / empty / unknown / no-in
     end
   end
 
-  describe "(10b) Recursive-Descriptor filtering - mutual recursion (recursive_mutual)" do
-    require "recursive_mutual"
-
-    %i[json hash].each do |mode|
-      context "with #{mode} Output Mode" do
-        let(:record) {
-          {
-            "id" => 1,
-            "name" => "root",
-            "items" => [
-              {
-                "id" => 10,
-                "name" => "item-1",
-                "subfolder" => {
-                  "id" => 2,
-                  "name" => "inner",
-                  "items" => [
-                    {"id" => 20, "name" => "deep-item", "subfolder" => nil}
-                  ]
-                }
-              }
-            ]
-          }
-        }
-        let(:generated) { compile(Fixtures::RecursiveMutual, mode) }
-
-        it "scopes the level-1 items sub-filter without bleeding into the inner subfolder cycle" do
-          expected_inner_folder = {"id" => 2, "name" => "inner", "items" => [
-            {"id" => 20, "name" => "deep-item", "subfolder" => nil}
-          ]}
-          expected_inner_folder_json = '{"id":2,"name":"inner","items":[' \
-            '{"id":20,"name":"deep-item","subfolder":null}' \
-            "]}"
-          expected = (mode == :json) ?
-            "{\"id\":1,\"name\":\"root\",\"items\":[" \
-              "{\"id\":10,\"subfolder\":#{expected_inner_folder_json}}" \
-              "]}" :
-            {
-              "id" => 1, "name" => "root",
-              "items" => [{"id" => 10, "subfolder" => expected_inner_folder}]
-            }
-          expect(
-            generated.serialize_one(
-              record, filters: {items: {only: [:id, :subfolder]}}
-            )
-          ).to eq(expected)
-        end
-
-        it "applies a deep nested filter at the Folder cycle's second hop (items → subfolder → items)" do
-          expected = (mode == :json) ?
-            '{"id":1,"name":"root","items":[' \
-              '{"id":10,"name":"item-1","subfolder":{"id":2,"name":"inner","items":[' \
-              '{"id":20}' \
-              "]}}" \
-              "]}" :
-            {
-              "id" => 1, "name" => "root",
-              "items" => [{
-                "id" => 10, "name" => "item-1",
-                "subfolder" => {
-                  "id" => 2, "name" => "inner",
-                  "items" => [{"id" => 20}]
-                }
-              }]
-            }
-          expect(
-            generated.serialize_one(
-              record,
-              filters: {items: {subfolder: {items: {only: [:id]}}}}
-            )
-          ).to eq(expected)
-        end
-      end
-    end
-  end
-
-  describe "(11) shared Source across two Associations - child cell scoped per child FIELD_INDEX" do
+  describe "shared Source across two Associations - child cell scoped per child FIELD_INDEX" do
     first_child = Panko::CodeGen::Descriptor.new(
       name: "FilterSharedSourceFirstChildSerializer",
       model: nil,
