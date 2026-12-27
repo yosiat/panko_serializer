@@ -84,6 +84,9 @@ The inference rule:
 > If Panko can't find a matching serializer, it raises at load time, e.g.
 > `Can't find serializer for PostSerializer.author has_one relationship.`
 
+A String given as `serializer:` / `each_serializer:` that matches no serializer
+also raises at load time. Panko does not fall back to the association name.
+
 ## Filtering associations
 
 Associations can be filtered, and their own attributes narrowed, with nested

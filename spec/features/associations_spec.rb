@@ -147,6 +147,63 @@ describe "Associations Serialization" do
       end.to raise_error("Can't find serializer for NotFoundHasOneSerializer.not_existing_serializer has_one relationship.")
     end
 
+    it "raises if the serializer name is unknown, even when the relationship name has a serializer" do
+      expect do
+        class UnknownNameHasOneSerializer < Panko::Serializer
+          has_one :foo, serializer: "PublicFooSerializr"
+        end
+      end.to raise_error("Can't find serializer \"PublicFooSerializr\" for UnknownNameHasOneSerializer.foo has_one relationship.")
+    end
+
+    it "raises if the serializer name is a constant that is not a class" do
+      expect do
+        module NonClassConstant
+          NOT_A_CLASS = 1
+
+          class FooHolderSerializer < Panko::Serializer
+            has_one :foo, serializer: "NOT_A_CLASS"
+          end
+        end
+      end.to raise_error("Can't find serializer \"NOT_A_CLASS\" for NonClassConstant::FooHolderSerializer.foo has_one relationship.")
+    end
+
+    it "does not infer a namespaced class without the Serializer suffix" do
+      expect do
+        module InferredWithoutSuffix
+          class Account < Panko::Serializer
+          end
+
+          class FooHolderSerializer < Panko::Serializer
+            has_one :Account
+          end
+        end
+      end.to raise_error("Can't find serializer for InferredWithoutSuffix::FooHolderSerializer.Account has_one relationship.")
+    end
+
+    it "finds a serializer name in the parent's namespace" do
+      module NamespacedHasOne
+        class PublicFooSerializer < Panko::Serializer
+          attributes :name
+        end
+
+        class FooSerializer < Panko::Serializer
+          attributes :name, :address
+        end
+
+        class FooHolderSerializer < Panko::Serializer
+          attributes :name
+
+          has_one :foo, serializer: "PublicFooSerializer"
+        end
+      end
+
+      foo = Foo.create(name: Faker::Lorem.word, address: Faker::Lorem.word)
+      foo_holder = FooHolder.create(name: Faker::Lorem.word, foo: foo)
+
+      expect(foo_holder).to serialized_as(NamespacedHasOne::FooHolderSerializer, "name" => foo_holder.name,
+        "foo" => {"name" => foo.name})
+    end
+
     it "allows virtual method in has one serializer" do
       class VirtualSerializer < Panko::Serializer
         attributes :virtual
@@ -360,6 +417,15 @@ describe "Associations Serialization" do
           has_many :not_existing_serializers
         end
       end.to raise_error("Can't find serializer for NotFoundHasManySerializer.not_existing_serializers has_many relationship.")
+    end
+
+    it "raises if the serializer name is unknown, even when the relationship name has a serializer" do
+      [:serializer, :each_serializer].each do |option|
+        expect do
+          stub_const("UnknownNameHasManySerializer", Class.new(Panko::Serializer))
+            .has_many(:foos, option => "PublicFooSerializr")
+        end.to raise_error("Can't find serializer \"PublicFooSerializr\" for UnknownNameHasManySerializer.foos has_many relationship.")
+      end
     end
 
     it "serializes using the :each_serializer option" do

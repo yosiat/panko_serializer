@@ -49,6 +49,24 @@ describe Panko::SerializerResolver do
     expect(result).to eq(CoolSerializer)
   end
 
+  it "resolves a given full serializer name, top level before the namespace" do
+    class FullNameSerializer < Panko::Serializer
+    end
+
+    module FullNameApp
+      class FullNameSerializer < Panko::Serializer
+      end
+
+      class OnlyHereSerializer < Panko::Serializer
+      end
+    end
+
+    from = FullNameApp::OnlyHereSerializer
+    expect(Panko::SerializerResolver.resolve_given_name("OnlyHereSerializer", from)).to eq(FullNameApp::OnlyHereSerializer)
+    expect(Panko::SerializerResolver.resolve_given_name("FullNameSerializer", from)).to eq(FullNameSerializer)
+    expect(Panko::SerializerResolver.resolve_given_name("FullNameApp::FullNameSerializer", from)).to eq(FullNameApp::FullNameSerializer)
+  end
+
   describe "errors cases" do
     it "returns nil when the serializer name can't be found" do
       expect(Panko::SerializerResolver.resolve("nonexistent_model", Object)).to be_nil
