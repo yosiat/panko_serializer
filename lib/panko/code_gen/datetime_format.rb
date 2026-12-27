@@ -12,7 +12,7 @@ module Panko::CodeGen
     # Rails keeps the UTC Time. Other names for UTC only miss the fast path.
     def utc_time_zone?
       zone = ::Time.zone
-      # Runs per record, and comparing the names costs more than the rest of the check.
+      # Runs on every serialize call, and comparing the names costs more than the rest of the check.
       return true if zone.nil? || zone.equal?(@utc_zone)
       return false unless zone.name == "UTC" || zone.name == "Etc/UTC"
       @utc_zone = zone

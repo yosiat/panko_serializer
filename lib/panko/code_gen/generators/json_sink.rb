@@ -28,7 +28,7 @@ module Panko::CodeGen
       end
 
       def entry_params
-        "record, writer, context, scope, filters"
+        "record, writer, #{call_args}, filters"
       end
 
       def emit_class_constants(descriptor, config, builder)
@@ -42,6 +42,7 @@ module Panko::CodeGen
           "def serialize_one(record, context: nil, scope: nil, filters: nil)"
         builder.line signature
         builder.indent do
+          emit_time_zone_check(builder)
           builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
           if config.supports_root_key
             builder.line "validate_root_key!(root_key)"
@@ -57,6 +58,7 @@ module Panko::CodeGen
           "def serialize_many(records, context: nil, scope: nil, filters: nil)"
         builder.line signature
         builder.indent do
+          emit_time_zone_check(builder)
           builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
           if config.supports_root_key
             builder.line "validate_root_key!(root_key)"
@@ -71,18 +73,20 @@ module Panko::CodeGen
       def emit_serialize_to(config, builder)
         builder.line "def serialize_one_to(writer, record, key = nil, context: nil, scope: nil, filters: nil)"
         builder.indent do
+          emit_time_zone_check(builder)
           builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
           builder.line "writer.push_key(key) if key"
-          builder.line "#{GeneratedNames.write_one}(record, writer, context, scope, filters)"
+          builder.line "#{GeneratedNames.write_one}(record, writer, #{call_args}, filters)"
           builder.line "nil"
         end
         builder.line "end"
         builder.blank
         builder.line "def serialize_many_to(writer, records, key = nil, context: nil, scope: nil, filters: nil)"
         builder.indent do
+          emit_time_zone_check(builder)
           builder.line "filters = Panko::CodeGen::Filter.wrap(filters, #{GeneratedNames.field_index_const})"
           builder.line "writer.push_array(key)"
-          builder.line "records.each { |r| #{GeneratedNames.write_one}(r, writer, context, scope, filters) }"
+          builder.line "records.each { |r| #{GeneratedNames.write_one}(r, writer, #{call_args}, filters) }"
           builder.line "writer.pop"
           builder.line "nil"
         end
@@ -176,7 +180,7 @@ module Panko::CodeGen
           end
           builder.line "end"
         end
-        builder.line "#{GeneratedNames.write_one}(record, writer, context, scope, filters)"
+        builder.line "#{GeneratedNames.write_one}(record, writer, #{call_args}, filters)"
         builder.line "writer.pop if root_key" if config.supports_root_key
         builder.line "result = writer.to_s"
         builder.line "result.chomp!"
@@ -190,7 +194,7 @@ module Panko::CodeGen
         else
           builder.line "writer.push_array"
         end
-        builder.line "records.each { |r| #{GeneratedNames.write_one}(r, writer, context, scope, filters) }"
+        builder.line "records.each { |r| #{GeneratedNames.write_one}(r, writer, #{call_args}, filters) }"
         builder.line "writer.pop"
         builder.line "writer.pop if root_key" if config.supports_root_key
         builder.line "result = writer.to_s"
@@ -207,7 +211,7 @@ module Panko::CodeGen
         builder.indent do
           builder.line "writer.push_key(#{key_lit})"
           child_write(association, position, "value", builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.write_one}(value, writer, context, scope, #{child_filter_expr(association)})"
+            "#{ivar}.#{GeneratedNames.write_one}(value, writer, #{call_args}, #{child_filter_expr(association)})"
           end
         end
         builder.line "end"
@@ -218,7 +222,7 @@ module Panko::CodeGen
         builder.indent do
           builder.line "writer.push_key(#{key_lit})"
           child_write(association, position, "value", builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.write_one}(value, writer, context, scope, #{child_filter_expr(association)})"
+            "#{ivar}.#{GeneratedNames.write_one}(value, writer, #{call_args}, #{child_filter_expr(association)})"
           end
         end
         builder.line "end"
@@ -235,7 +239,7 @@ module Panko::CodeGen
           builder.line "value.each do |element|"
           builder.indent do
             child_write(association, position, "element", builder) do |ivar|
-              "#{ivar}.#{GeneratedNames.write_one}(element, writer, context, scope, child_filter)"
+              "#{ivar}.#{GeneratedNames.write_one}(element, writer, #{call_args}, child_filter)"
             end
           end
           builder.line "end"

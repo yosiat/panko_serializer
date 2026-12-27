@@ -9,11 +9,12 @@ module Panko::CodeGen
 
       def emit_files(descriptor, output:, config:)
         cyclic_ids = CycleMembership.cyclic_descriptor_ids(descriptor)
+        sink = Panko::CodeGen::Generator.sink_for(output, zoned: RecordAccess::Specialized.zoned?(descriptor))
         DescriptorWalk.in_emit_order(descriptor).map do |desc|
           {
             descriptor: desc,
             basename: basename_for(desc, output),
-            source: build_file(desc, output, config, cyclic_ids)
+            source: build_file(desc, sink, config, cyclic_ids)
           }
         end
       end
@@ -27,17 +28,17 @@ module Panko::CodeGen
       end
       private_class_method :snake_case
 
-      def build_file(descriptor, output, config, cyclic_ids)
+      def build_file(descriptor, sink, config, cyclic_ids)
         builder = CodeBuilder.new
         builder.line "# frozen_string_literal: true"
         builder.blank
-        Banner.emit(builder, descriptor, output: output, config: config)
+        Banner.emit(builder, descriptor, output: sink.output, config: config)
         deps = ordered_dependencies(descriptor)
         deps.each do |dep|
-          builder.line %(require_relative "#{snake_case(dep.name)}_#{output}")
+          builder.line %(require_relative "#{snake_case(dep.name)}_#{sink.output}")
         end
         builder.blank if deps.any?
-        emitter = ClassEmitter.new(Panko::CodeGen::Generator.sink_for(output))
+        emitter = ClassEmitter.new(sink)
         emitter.emit_class(descriptor, config, builder, cyclic_ids)
         builder.to_s + "\n"
       end

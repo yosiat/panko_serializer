@@ -47,7 +47,7 @@ module Panko::CodeGen
         end
 
         def self.emit_unfiltered(descriptor, config, builder, sink)
-          params = "record, context, scope"
+          params = "record, #{sink.call_args}"
           if split_dispatch?(descriptor)
             emit_split_body(
               descriptor, config, builder,

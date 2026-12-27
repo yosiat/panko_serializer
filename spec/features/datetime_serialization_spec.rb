@@ -167,6 +167,47 @@ describe "Datetime serialization" do
       end
     end
 
+    it "writes a child in Time.zone when the parent has no datetime" do
+      stub_const("ZonedPlainParentSerializer", Class.new(Panko::Serializer) do
+        attributes :name
+        has_many :children, serializer: ZonedEventSerializer
+      end)
+      parent = create_event
+      create_event(parent_id: parent.id)
+
+      expect(parent).to serialized_as(
+        ZonedPlainParentSerializer,
+        "name" => "launch", "children" => [{"name" => "launch", "happened_at" => jerusalem}]
+      )
+    end
+
+    it "writes arrays and responses in Time.zone" do
+      events = [create_event, create_event]
+      array = Panko::ArraySerializer.new(events, each_serializer: ZonedEventSerializer)
+      expected = [{"name" => "launch", "happened_at" => jerusalem}] * 2
+
+      expect(array.to_a).to eq(expected)
+      expect(Oj.load(array.to_json)).to eq(expected)
+      expect(Oj.load(Panko::Response.new(events: array).to_json)).to eq("events" => expected)
+    end
+
+    it "keeps UTC for the whole array when Time.zone changes in the middle" do
+      stub_const("ZoneChangingSerializer", Class.new(Panko::Serializer) do
+        attributes :happened_at, :switch
+
+        def switch
+          Time.zone = "Asia/Jerusalem"
+          nil
+        end
+      end)
+      events = [create_event, create_event]
+
+      Time.use_zone("UTC") do
+        output = Panko::ArraySerializer.new(events, each_serializer: ZoneChangingSerializer).to_a
+        expect(output.map { |event| event["happened_at"] }).to eq([utc, utc])
+      end
+    end
+
     it "reads the zone through a type that wraps the time-zone-aware one" do
       Event.normalizes :happened_at, with: ->(value) { value }
 
