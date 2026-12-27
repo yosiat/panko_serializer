@@ -158,7 +158,7 @@ describe "Datetime serialization" do
     end
 
     it "follows Time.zone as it changes between calls" do
-      ["Asia/Jerusalem", "UTC", "Etc/UTC", "Zulu", "London", "America/New_York", nil].each do |zone|
+      ["Asia/Jerusalem", "UTC", "Etc/UTC", "Etc/GMT", "London", "America/New_York", nil].each do |zone|
         Time.use_zone(zone) do
           expected = create_event.happened_at.as_json
 
