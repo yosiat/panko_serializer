@@ -155,6 +155,31 @@ describe "Associations Serialization" do
       end.to raise_error("Can't find serializer \"PublicFooSerializr\" for UnknownNameHasOneSerializer.foo has_one relationship.")
     end
 
+    it "raises if the serializer name is a constant that is not a class" do
+      expect do
+        module NonClassConstant
+          NOT_A_CLASS = 1
+
+          class FooHolderSerializer < Panko::Serializer
+            has_one :foo, serializer: "NOT_A_CLASS"
+          end
+        end
+      end.to raise_error("Can't find serializer \"NOT_A_CLASS\" for NonClassConstant::FooHolderSerializer.foo has_one relationship.")
+    end
+
+    it "does not infer a namespaced class without the Serializer suffix" do
+      expect do
+        module InferredWithoutSuffix
+          class Account < Panko::Serializer
+          end
+
+          class FooHolderSerializer < Panko::Serializer
+            has_one :Account
+          end
+        end
+      end.to raise_error("Can't find serializer for InferredWithoutSuffix::FooHolderSerializer.Account has_one relationship.")
+    end
+
     it "finds a serializer name in the parent's namespace" do
       module NamespacedHasOne
         class PublicFooSerializer < Panko::Serializer

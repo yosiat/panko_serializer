@@ -49,7 +49,7 @@ describe Panko::SerializerResolver do
     expect(result).to eq(CoolSerializer)
   end
 
-  it "resolves a full serializer name, top level before the namespace" do
+  it "resolves a given full serializer name, top level before the namespace" do
     class FullNameSerializer < Panko::Serializer
     end
 
@@ -62,9 +62,9 @@ describe Panko::SerializerResolver do
     end
 
     from = FullNameApp::OnlyHereSerializer
-    expect(Panko::SerializerResolver.resolve("OnlyHereSerializer", from)).to eq(FullNameApp::OnlyHereSerializer)
-    expect(Panko::SerializerResolver.resolve("FullNameSerializer", from)).to eq(FullNameSerializer)
-    expect(Panko::SerializerResolver.resolve("FullNameApp::FullNameSerializer", from)).to eq(FullNameApp::FullNameSerializer)
+    expect(Panko::SerializerResolver.resolve_given_name("OnlyHereSerializer", from)).to eq(FullNameApp::OnlyHereSerializer)
+    expect(Panko::SerializerResolver.resolve_given_name("FullNameSerializer", from)).to eq(FullNameSerializer)
+    expect(Panko::SerializerResolver.resolve_given_name("FullNameApp::FullNameSerializer", from)).to eq(FullNameApp::FullNameSerializer)
   end
 
   describe "errors cases" do

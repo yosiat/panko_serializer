@@ -16,8 +16,13 @@ class Panko::SerializerResolver
 
       serializer_const ||= safe_serializer_get("#{name.singularize.camelize}Serializer")
       serializer_const ||= safe_serializer_get(name)
-      serializer_const ||= safe_serializer_get("#{namespace}::#{name}") if namespace.present?
       serializer_const
+    end
+
+    # For a name given as a String option. The namespace comes last, so names that
+    # +resolve+ already finds keep their serializer.
+    def resolve_given_name(name, from)
+      resolve(name, from) || safe_serializer_get("#{namespace_for(from)}::#{name}")
     end
 
     private
@@ -28,7 +33,7 @@ class Panko::SerializerResolver
 
     def safe_serializer_get(name)
       const = Object.const_get(name)
-      (const < Panko::Serializer) ? const : nil
+      (const.is_a?(Class) && const < Panko::Serializer) ? const : nil
     rescue NameError
       nil
     end

@@ -128,7 +128,7 @@ module Panko
         serializer = options[:serializer] || options[:each_serializer]
         if serializer.is_a?(String)
           # No guess from the association name here: it could pick a serializer that exposes more fields.
-          resolved = Panko::SerializerResolver.resolve(serializer, self)
+          resolved = Panko::SerializerResolver.resolve_given_name(serializer, self)
           raise "Can't find serializer #{serializer.inspect} for #{self.name}.#{name} #{kind} relationship." if resolved.nil?
           return resolved
         end
