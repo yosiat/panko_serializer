@@ -2,6 +2,7 @@
 
 require "spec_helper"
 require "panko/code_gen"
+require "filtered_literal_specialized"
 
 RSpec.describe "HashSink filtered Hash literal emit" do
   names = %i[a b c d e f g h i]
@@ -57,6 +58,21 @@ RSpec.describe "HashSink filtered Hash literal emit" do
         expected = full.reject { |key, _| dropped.include?(key.to_sym) }
         expect(instance.serialize_one(record, filters: {except: dropped}).to_a).to eq(expected)
       end
+    end
+  end
+
+  # Reloaded, so the datetime comes as the raw database string.
+  it "writes the same values as the unfiltered path for every filter over a model" do
+    descriptor = Fixtures::FilteredLiteralSpecialized::DESCRIPTOR
+    instance = Panko::CodeGen.compile(descriptor, output: :hash, config: Panko::CodeGen::Config.new).new(descriptor: descriptor)
+    record = Event.create!(name: "launch", seats: 7, online: true, starts_at: Time.utc(2025, 1, 2, 3, 4, 5)).reload
+    full = instance.serialize_one(record).to_a
+    fields = descriptor.attributes.map(&:name)
+
+    expect(full.last).to eq(["starts_at", "2025-01-02T03:04:05.000Z"])
+    (0..fields.size).flat_map { |count| fields.combination(count).to_a }.each do |dropped|
+      expected = full.reject { |key, _| dropped.include?(key.to_sym) }
+      expect(instance.serialize_one(record, filters: {except: dropped}).to_a).to eq(expected)
     end
   end
 
