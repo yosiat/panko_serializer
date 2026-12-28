@@ -25,6 +25,13 @@ ActiveRecord::Schema.define do
     t.string :body
   end
 
+  create_table :events, force: true do |t|
+    t.string :name
+    t.integer :seats
+    t.boolean :online
+    t.datetime :starts_at
+  end
+
   create_table :vehicles, force: true do |t|
     t.string :type
     t.string :vin

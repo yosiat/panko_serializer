@@ -22,8 +22,12 @@ RSpec.describe "HashSink filtered Hash literal emit" do
       .split("def _to_hash(").last.split("def _to_hash_unfiltered(").first
   end
 
+  def literal?(body)
+    body.match?(/result = \{$/)
+  end
+
   it "uses the literal only for 4 to 8 attributes" do
-    with_literal = (1..9).select { |size| filtered_body(build_descriptor(names.first(size))).include?("result.delete(") }
+    with_literal = (1..9).select { |size| literal?(filtered_body(build_descriptor(names.first(size)))) }
 
     expect(with_literal).to eq([4, 5, 6, 7, 8])
   end
@@ -31,7 +35,7 @@ RSpec.describe "HashSink filtered Hash literal emit" do
   it "does not use the literal under omit_nil_attributes" do
     config = Panko::CodeGen::Config.new(omit_nil_attributes: true)
 
-    expect(filtered_body(build_descriptor(names.first(5)), config)).not_to include("result.delete(")
+    expect(literal?(filtered_body(build_descriptor(names.first(5)), config))).to be(false)
   end
 
   # Attribute counts on both sides of each limit, plus an association and a method attribute after the literal.

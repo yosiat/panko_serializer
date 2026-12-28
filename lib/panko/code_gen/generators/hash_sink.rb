@@ -5,8 +5,8 @@ module Panko::CodeGen
     # Values go through +Panko::CodeGen.cast_datetime+ so Hash mode matches what
     # Oj's +:rails+ mode does to them in JSON mode.
     class HashSink < Sink
-      # Attribute counts for which a filtered record can start from a literal. Measured on Ruby 4.1:
-      # with 3 attributes adding the keys is faster, and above 8 ZJIT gains nothing.
+      # Attribute counts for which a filtered record can start from a literal. Below 4 the literal gains
+      # under 10%. The generated code grows with the square of the count, hence the upper limit.
       FILTERED_LITERAL_ATTRIBUTES = (4..8)
 
       def output
@@ -88,8 +88,8 @@ module Panko::CodeGen
       end
 
       # On Ruby 4.1 a Hash grows by reallocating, so adding keys one by one costs more than a literal.
-      # A dropped key is deleted from the literal, which pays off only while at most one is dropped:
-      # +dropped & (dropped - 1)+ is 0 for no bit or one bit.
+      # Each attribute gets a literal without its key, because a placeholder and a delete cost more
+      # than the literal saves on Ruby 4.0. Filters that drop more attributes would need too many literals.
       def open_record_with_attributes(descriptor, config, field_index, builder, read_expr:, ar_model:)
         unless filtered_literal?(descriptor, config)
           open_record(builder)
@@ -97,19 +97,14 @@ module Panko::CodeGen
           return
         end
 
-        checks = descriptor.attributes.map { |attribute| 1 << field_index.fetch(GeneratedNames.filter_key(attribute)) }
-        mask = GeneratedNames.mask_local(0)
-        builder.line "dropped = #{mask} & #{checks.reduce(:|)}"
-        builder.line "if (dropped & (dropped - 1)) == 0"
-        builder.indent do
-          entries = descriptor.attributes.zip(checks).map do |attribute, bit|
-            "#{key_literal(attribute.name, config)} => " \
-              "((#{mask} & #{bit}) == 0 ? #{prefix_attribute_value(attribute, config, read_expr, ar_model)} : nil)"
-          end
-          emit_prefix_hash(entries, true, builder)
-          descriptor.attributes.zip(checks) do |attribute, bit|
-            builder.line "result.delete(#{key_literal(attribute.name, config)}) if (#{mask} & #{bit}) != 0"
-          end
+        entries = descriptor.attributes.map { |attribute| prefix_attribute_entry(attribute, config, read_expr, ar_model) }
+        bits = descriptor.attributes.map { |attribute| 1 << field_index.fetch(GeneratedNames.filter_key(attribute)) }
+        builder.line "case #{GeneratedNames.mask_local(0)} & #{bits.reduce(:|)}"
+        builder.line "when 0"
+        builder.indent { emit_prefix_hash(entries, true, builder) }
+        bits.each_with_index do |bit, dropped|
+          builder.line "when #{bit}"
+          builder.indent { emit_prefix_hash(entries.reject.with_index { |_, index| index == dropped }, true, builder) }
         end
         builder.line "else"
         builder.indent do
@@ -250,18 +245,16 @@ module Panko::CodeGen
       end
 
       def prefix_attribute_entry(attribute, config, read_expr, ar_model)
-        "#{key_literal(attribute.name, config)} => #{prefix_attribute_value(attribute, config, read_expr, ar_model)}"
-      end
-
-      def prefix_attribute_value(attribute, config, read_expr, ar_model)
+        key_lit = key_literal(attribute.name, config)
         if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
           source_lit = GeneratedNames.string_literal(attribute.source)
-          return "(Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
+          return "#{key_lit} => (Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
             "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})))"
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
         cast = !ar_model || !RecordAccess::Specialized.plain_column_attribute?(attribute, ar_model)
-        cast ? "Panko::CodeGen.cast_datetime(#{expr})" : expr
+        value_expr = cast ? "Panko::CodeGen.cast_datetime(#{expr})" : expr
+        "#{key_lit} => #{value_expr}"
       end
 
       def prefix_association_entry(association, position, source_read_expr, config)
