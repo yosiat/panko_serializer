@@ -34,6 +34,9 @@ class Comment < ActiveRecord::Base
   has_many :replies, class_name: "Comment", foreign_key: :parent_comment_id
 end
 
+class Event < ActiveRecord::Base
+end
+
 class Vehicle < ActiveRecord::Base
 end
 

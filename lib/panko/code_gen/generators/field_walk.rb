@@ -9,15 +9,16 @@ module Panko::CodeGen
 
       # +attribute_emit+ lets the Specialized strategy pick each Attribute's
       # read from the Model's column metadata instead of one +read_expr+ for all.
-      def emit_fields(descriptor, config, field_index, builder, sink, read_expr:, attribute_emit: nil)
+      def emit_fields(descriptor, config, field_index, builder, sink, read_expr:, attribute_emit: nil, ar_model: nil)
         emit_mask_locals(field_index.size, builder)
-        sink.open_record(builder)
-        descriptor.attributes.each do |attribute|
-          index = field_index.fetch(GeneratedNames.filter_key(attribute))
-          if attribute_emit
-            attribute_emit.call(attribute, index)
-          else
-            sink.attribute(attribute, read_expr.call(attribute.source), config, index, builder)
+        sink.open_record_with_attributes(descriptor, config, field_index, builder, read_expr: read_expr, ar_model: ar_model) do
+          descriptor.attributes.each do |attribute|
+            index = field_index.fetch(GeneratedNames.filter_key(attribute))
+            if attribute_emit
+              attribute_emit.call(attribute, index)
+            else
+              sink.attribute(attribute, read_expr.call(attribute.source), config, index, builder)
+            end
           end
         end
         descriptor.associations.each_with_index do |association, position|

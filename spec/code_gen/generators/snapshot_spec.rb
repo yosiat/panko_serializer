@@ -6,6 +6,7 @@ require "panko/code_gen"
 require "shallow_generic"
 require "nested_composition"
 require "shallow_specialized"
+require "filtered_literal_specialized"
 require "sti_specialized"
 require "recursive_self"
 require "recursive_mutual"
@@ -27,6 +28,7 @@ RSpec.describe "Generator snapshot corpus" do
     Fixtures::ShallowGeneric,
     Fixtures::NestedComposition,
     Fixtures::ShallowSpecialized,
+    Fixtures::FilteredLiteralSpecialized,
     Fixtures::StiSpecialized,
     Fixtures::RecursiveSelf,
     Fixtures::RecursiveMutual,

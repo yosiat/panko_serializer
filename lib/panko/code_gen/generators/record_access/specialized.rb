@@ -14,7 +14,8 @@ module Panko::CodeGen
             FieldWalk.emit_fields(
               descriptor, config, field_index, builder, sink,
               read_expr: ->(source) { GeneratedNames.method_call("record", source) },
-              attribute_emit: ->(attribute, index) { sink.specialized_attribute(attribute, ar_model, config, index, builder) }
+              attribute_emit: ->(attribute, index) { sink.specialized_attribute(attribute, ar_model, config, index, builder) },
+              ar_model: ar_model
             )
           end
           builder.line "end"

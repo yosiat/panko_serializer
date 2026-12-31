@@ -164,6 +164,11 @@ end
   - An all-unconditional descriptor emits a single `{ ... }` expression (or `{}` when
     empty), letting Ruby size the Hash once at allocation without incremental table
     growth or `result[k] = ...` writes.
+- The filtered `_to_hash` path adds keys one by one, except in a serializer with 4 to 8
+  `attributes` (`HashSink::FILTERED_LITERAL_ATTRIBUTES`) and no `omit_nil_attributes`. There a
+  `case` on the drops mask picks a ready literal: one with every attribute, and one per attribute
+  without its key. A dropped attribute is never read. A filter that drops two or more attributes
+  adds keys one by one, because a literal for every combination would be too much code.
 - In the filtered `_to_hash` path, associations check whether `child_filter.equal?(Panko::CodeGen::Filter::None)`
   and dispatch unfiltered child subtrees directly to `_to_hash_unfiltered`.
 - On **Generic** descriptors above `FUSED_DISPATCH_MAX_FIELDS`, `_to_hash_unfiltered`

@@ -5,6 +5,10 @@ module Panko::CodeGen
     # Values go through +Panko::CodeGen.cast_datetime+ so Hash mode matches what
     # Oj's +:rails+ mode does to them in JSON mode.
     class HashSink < Sink
+      # Attribute counts for which a filtered record can start from a literal. Below 4 the literal gains
+      # under 10%. The generated code grows with the square of the count, hence the upper limit.
+      FILTERED_LITERAL_ATTRIBUTES = (4..8)
+
       def output
         :hash
       end
@@ -83,6 +87,33 @@ module Panko::CodeGen
         builder.line "result = {}"
       end
 
+      # On Ruby 4.1 a Hash grows by reallocating, so adding keys one by one costs more than a literal.
+      # Each attribute gets a literal without its key, because a placeholder and a delete cost more
+      # than the literal saves on Ruby 4.0. Filters that drop more attributes would need too many literals.
+      def open_record_with_attributes(descriptor, config, field_index, builder, read_expr:, ar_model:)
+        unless filtered_literal?(descriptor, config)
+          open_record(builder)
+          yield
+          return
+        end
+
+        entries = descriptor.attributes.map { |attribute| prefix_attribute_entry(attribute, config, read_expr, ar_model) }
+        bits = descriptor.attributes.map { |attribute| 1 << field_index.fetch(GeneratedNames.filter_key(attribute)) }
+        builder.line "case #{GeneratedNames.mask_local(0)} & #{bits.reduce(:|)}"
+        builder.line "when 0"
+        builder.indent { emit_prefix_hash(entries, true, builder) }
+        bits.each_with_index do |bit, dropped|
+          builder.line "when #{bit}"
+          builder.indent { emit_prefix_hash(entries.reject.with_index { |_, index| index == dropped }, true, builder) }
+        end
+        builder.line "else"
+        builder.indent do
+          open_record(builder)
+          yield
+        end
+        builder.line "end"
+      end
+
       def close_record(builder)
         builder.line "result"
       end
@@ -158,6 +189,12 @@ module Panko::CodeGen
       end
 
       private
+
+      # Under omit_nil_attributes a nil attribute writes no key, so no attribute fits a literal.
+      # Attributes hold the lowest filter indexes, so this few always sit in the first mask word.
+      def filtered_literal?(descriptor, config)
+        !config.omit_nil_attributes && FILTERED_LITERAL_ATTRIBUTES.cover?(descriptor.attributes.size)
+      end
 
       def emit_serialize_branch(builder, unfiltered_expr, filtered_expr, assign_result:)
         prefix = assign_result ? "result = " : ""
