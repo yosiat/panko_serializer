@@ -23,7 +23,7 @@ Please pass valid each_serializer to ArraySerializer, for example:
       @except = options[:except]
     end
 
-    def to_json
+    def to_json(_options = nil)
       serialize_to_json(@subjects)
     end
 

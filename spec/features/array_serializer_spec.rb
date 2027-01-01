@@ -27,6 +27,13 @@ describe Panko::ArraySerializer do
   end
 
   context "sanity" do
+    it "embeds the serialized array in JSON.generate output" do
+      foo = Foo.new(name: "Alice", address: "Main Street")
+      serializer = Panko::ArraySerializer.new([foo], each_serializer: FooSerializer, only: [:name])
+
+      expect(JSON.parse(JSON.generate({items: serializer}))).to eq("items" => [{"name" => "Alice"}])
+    end
+
     it "serializers array of elements" do
       array_serializer_factory = -> { Panko::ArraySerializer.new([], each_serializer: FooSerializer) }
 
