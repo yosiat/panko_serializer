@@ -104,6 +104,14 @@ module Panko::CodeGen
           ActiveRecord::AccessClassifier.classify(ar_model, attribute.source) == :column
         end
 
+        # nil for a value the user assigned: only +type.cast+ knows its offset and validity.
+        # No +frozen?+ shortcut as for JSON columns: a frozen String literal is also a user value.
+        # +attribute_before_type_cast+ skips the alias lookup of its public twin, which pays for the check.
+        def self.datetime_raw_read_expr(source_lit)
+          "(record.__send__(:attribute_came_from_user?, #{source_lit}) ? nil : " \
+            "Panko::CodeGen::DateTimeFormat.format_raw(record.__send__(:attribute_before_type_cast, #{source_lit})))"
+        end
+
         def self.plain_column_attribute?(attribute, ar_model)
           return false if ar_model.nil?
           return false unless ActiveRecord::AccessClassifier.plain_typed?(ar_model, attribute.source)

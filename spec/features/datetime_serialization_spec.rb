@@ -11,6 +11,7 @@ describe "Datetime serialization" do
     Temping.create(:foo) do
       with_columns do |t|
         t.string :name
+        t.string :nickname
         t.timestamps
       end
     end
@@ -71,5 +72,57 @@ describe "Datetime serialization" do
       .to eq("name" => name, "created_at" => nil)
     expect(Oj.load(serializer_class.new.serialize_to_json(unsaved)))
       .to eq("name" => name, "created_at" => nil)
+  end
+
+  it "reads the target of an alias that takes a column's name" do
+    Foo.where(id: foo.id).update_all("nickname = 'Janie', updated_at = '2030-01-02 03:04:05'")
+    Foo.alias_attribute :created_at, :updated_at
+    Foo.alias_attribute :name, :nickname
+    foo.reload
+
+    expected = {"name" => "Janie", "created_at" => "2030-01-02T03:04:05.000Z"}
+    expect(serializer_class.new.serialize(foo)).to eq(expected)
+    expect(Oj.load(serializer_class.new.serialize_to_json(foo))).to eq(expected)
+  end
+
+  describe "a String assigned by the user" do
+    def expect_typed_output(record)
+      typed = record.created_at.as_json
+
+      expect(Oj.load(serializer_class.new.serialize_to_json(record))).to eq("name" => name, "created_at" => typed)
+      expect(serializer_class.new.serialize(record)).to eq("name" => name, "created_at" => typed)
+      # A filter takes the Hash emit that does not build one literal.
+      expect(serializer_class.new(only: [:created_at]).serialize(record)).to eq("created_at" => typed)
+      expect(Panko::CodeGen::SerializerCache.specialized?(serializer_class, :json, Foo)).to be(true)
+      expect(Panko::CodeGen::SerializerCache.specialized?(serializer_class, :hash, Foo)).to be(true)
+    end
+
+    {
+      "with an offset" => "2026-07-10 12:34:56 +0200",
+      "without a zone" => "2026-07-10 12:34:56",
+      "ending in Z" => "2026-07-10T12:34:56Z",
+      "with an impossible time" => "2026-07-10 99:99:99",
+      "with an impossible time ending in Z" => "2026-07-10T99:99:99Z"
+    }.each do |label, string|
+      it "writes the typed value for a String #{label}, frozen or not" do
+        expect_typed_output(Foo.new(name: name, created_at: string.dup))
+        expect_typed_output(Foo.new(name: name, created_at: string.dup.freeze))
+      end
+    end
+
+    it "keeps the instant of a String with an offset before save, after save and after reload" do
+      instant = Time.utc(2026, 7, 10, 10, 34, 56)
+      foo.created_at = "2026-07-10 12:34:56 +0200"
+
+      expect(Time.iso8601(serializer_class.new.serialize(foo)["created_at"])).to eq(instant)
+      expect_typed_output(foo)
+
+      foo.save!
+      expect_typed_output(foo)
+
+      foo.reload
+      expect_typed_output(foo)
+      expect(serializer_class.new.serialize(foo)["created_at"]).to eq(instant.as_json)
+    end
   end
 end

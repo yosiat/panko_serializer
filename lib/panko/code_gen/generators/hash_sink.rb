@@ -248,7 +248,7 @@ module Panko::CodeGen
         key_lit = key_literal(attribute.name, config)
         if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
           source_lit = GeneratedNames.string_literal(attribute.source)
-          return "#{key_lit} => (Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
+          return "#{key_lit} => (#{RecordAccess::Specialized.datetime_raw_read_expr(source_lit)} || " \
             "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})))"
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
@@ -435,7 +435,7 @@ module Panko::CodeGen
 
       def datetime_column_attribute_body(attribute, config, builder)
         source_lit = GeneratedNames.string_literal(attribute.source)
-        builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+        builder.line "value = #{RecordAccess::Specialized.datetime_raw_read_expr(source_lit)}"
         if config.omit_nil_attributes
           builder.line "value = Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})) if value.nil?"
           builder.line "result[#{key_literal(attribute.name, config)}] = value unless value.nil?"

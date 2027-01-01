@@ -164,7 +164,7 @@ classifies every **Attribute** via a three-step rule:
    Ruby 4 + YJIT + AR 8.1 by a wide margin (1 alloc/call), and the `_read_attribute` call
    dispatches through AR's type-cast path so enum columns correctly return mapped labels.
 2. **Else, instance method exists** (name appears in `Model.instance_methods`, including a
-   user-overridden column reader) → emit `record.title` method dispatch. When the name is
+   user-overridden column reader, or an alias that takes a column's name) → emit `record.title` method dispatch. When the name is
    not an attribute or alias the **Model** declares (for example a SELECT alias that
    shares a name with an association reader), the emit reads the loaded attribute first:
    `record._has_attribute?("x") ? record._read_attribute("x") : record.x`.
@@ -173,8 +173,8 @@ classifies every **Attribute** via a three-step rule:
 
 Per-column fast paths sit on top of the classification, in the sinks: JSON-typed columns
 emit wire format (see [config.md](config.md) `json_column_emit`), datetime columns splice the
-raw database string into ISO-8601 (`DateTimeFormat`) instead of building a `Time`, and Hash
-mode skips the `cast_datetime` wrapper for column types whose cast value cannot change
+raw database string into ISO-8601 (`DateTimeFormat`) instead of building a `Time` (a value
+the user assigned and did not save yet takes the typed read), and Hash mode skips the `cast_datetime` wrapper for column types whose cast value cannot change
 (`AccessClassifier::PLAIN_TYPES`).
 
 #### Overrides are honored

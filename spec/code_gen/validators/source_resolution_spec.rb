@@ -11,6 +11,7 @@ RSpec.describe Panko::CodeGen::Validators::SourceResolution do
     Class.new do
       define_singleton_method(:name) { name }
       define_singleton_method(:columns_hash) { columns_arr.to_h { |c| [c, :stub] } }
+      define_singleton_method(:attribute_aliases) { {} }
       define_singleton_method(:method_defined?) { |sym| methods_arr.include?(sym.to_sym) }
       define_singleton_method(:attribute_methods_generated?) { true }
       define_singleton_method(:define_attribute_methods) { nil }
@@ -110,6 +111,7 @@ RSpec.describe Panko::CodeGen::Validators::SourceResolution do
       klass = Class.new do
         define_singleton_method(:name) { "Post" }
         define_singleton_method(:columns_hash) { {"title" => :stub} }
+        define_singleton_method(:attribute_aliases) { {} }
         define_singleton_method(:method_defined?) { |_| false }
         define_singleton_method(:attribute_methods_generated?) { generated }
         define_singleton_method(:define_attribute_methods) do
