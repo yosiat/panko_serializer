@@ -71,6 +71,8 @@ module Panko::CodeGen
         signature = cyclic_self ? "def initialize(descriptor:, _construct_cache: {})" : "def initialize(descriptor:)"
         builder.line signature
         builder.indent do
+          # First, so a user +initialize+ cannot overwrite a generated ivar.
+          builder.line parent_initialize_call(descriptor) if run_parent_initialize?(descriptor)
           builder.line "_construct_cache[descriptor.__id__] = self" if cyclic_self
           descriptor.method_attributes.each_with_index do |method_attribute, index|
             next if method_attribute.body.is_a?(Symbol)
@@ -89,6 +91,23 @@ module Panko::CodeGen
           end
         end
         builder.line "end"
+      end
+
+      # Method attributes run on this instance, so the serializer's own +initialize+ has to run on
+      # it too. Skipped for the default constructors, so other serializers pay nothing for it.
+      def run_parent_initialize?(descriptor)
+        return false if descriptor.method_attributes.none? { |method_attribute| method_attribute.body.is_a?(Symbol) }
+        owner = descriptor.parent_class.instance_method(:initialize).owner
+        owner != BasicObject && !(defined?(::Panko::Serializer) && owner == ::Panko::Serializer)
+      end
+
+      # The caller's options are not known here, so +initialize+ gets no arguments, or an empty
+      # Hash when it has exactly one required argument. A prepended module that forwards
+      # everything, such as memo_wise, hides that, so look past it to the method it forwards to.
+      def parent_initialize_call(descriptor)
+        initializer = descriptor.parent_class.instance_method(:initialize)
+        initializer = initializer.super_method while initializer.arity == -1 && !initializer.owner.is_a?(Class)
+        [1, -2].include?(initializer.arity) ? "super({})" : "super()"
       end
 
       # The cache is passed only when both ends are cyclic: a child outside

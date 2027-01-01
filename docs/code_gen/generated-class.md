@@ -12,6 +12,11 @@ serializer = klass.new(descriptor: my_descriptor)
 - Takes one kwarg: `descriptor:`. The same **Descriptor** used to **Compile** the class.
   (Classes in a **Recursive Descriptor** cycle also take a private `_construct_cache:`
   kwarg, used by their own constructors.)
+- Calls `super()` first, only in a class with a Symbol-body **Method
+  Attribute** whose parent serializer has its own `initialize`. That method runs on this
+  instance, so the state it sets up has to exist here. An
+  `initialize` with exactly one required argument gets an empty Hash instead. The options given to
+  `.new` on the serializer do not reach it.
 - Populates ivars for every hoisted **Callable** (Method Attribute bodies, Association
   `if:` conditions).
 - Recursively constructs nested **Generated Class** instances for each **Association**

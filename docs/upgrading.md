@@ -52,6 +52,29 @@ the records of one `ArraySerializer` call share them, as in 0.8. Releases 1.0.0
 and 1.0.1 kept them between calls, and 1.1.0 still kept those set inside a
 wrapped method, such as one with a sorbet-runtime `sig`.
 
+A serializer's own `initialize` runs on the instance that calls its method
+attributes, as in 0.8. Releases 1.0.0 to 1.1.0 did not run it there. It does not
+get the options you gave to `.new`: use `context:` to pass a value to a method
+attribute.
+
+This applies only to a serializer with method attributes and its own
+`initialize`. That `initialize` now also runs once per `serialize` call, and it
+has to work without your options:
+
+-   With no required arguments, it is called with none.
+-   With one required argument, such as `initialize(options)`, it gets `{}`.
+-   Anything else raises when you serialize: two or more required arguments, a
+    required keyword, or a missing option read with `options.fetch(:prefix)`.
+
+Some shapes hide or break this and also raise. Write `options = {}` to fix them:
+
+-   `initialize(options)` with a sorbet-runtime `sig`, when Panko builds the
+    serializer before your code has: in a `Panko::ArraySerializer`, as a child,
+    or after `Panko.compile_all`.
+-   `initialize(options)` in a parent serializer, when the child defines
+    `initialize(...)` or `initialize(*args)`.
+-   `initialize(options = nil)` that passes the `nil` on to `super`.
+
 ## New, all optional
 
 -   **[`Panko.compile_all` and `models`]({% link configuration.md %}#compiling-at-boot)**
