@@ -37,12 +37,23 @@ module Panko::CodeGen
         model.type_for_attribute(attribute_name.to_s).is_a?(::ActiveRecord::Type::Json)
       end
 
+      # Exact built-in classes, never +is_a?+ or the +#type+ symbol: a subclass may override
+      # +deserialize+, and the fast path splices the raw database String without calling it.
       # +:date+ / +:time+ are absent: their raw shapes differ from the
       # "YYYY-MM-DD HH:MM:SS" shape {Panko::CodeGen::DateTimeFormat} splices.
-      DATETIME_TYPES = %i[datetime timestamptz].freeze
+      DATETIME_TYPE_CLASSES = %w[
+        ActiveModel::Type::DateTime
+        ActiveRecord::Type::DateTime
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::DateTime
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Timestamp
+        ActiveRecord::ConnectionAdapters::PostgreSQL::OID::TimestampWithTimeZone
+      ].freeze
 
+      # Time-zone-aware attributes wrap their column type in a +TimeZoneConverter+.
       def self.datetime_typed?(model, attribute_name)
-        DATETIME_TYPES.include?(model.type_for_attribute(attribute_name.to_s).type)
+        type = model.type_for_attribute(attribute_name.to_s)
+        type = type.__getobj__ if type.is_a?(::ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter)
+        DATETIME_TYPE_CLASSES.include?(type.class.name)
       end
 
       # Cast values that +cast_datetime+ returns unchanged, so Hash mode may skip it.
