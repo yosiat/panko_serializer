@@ -173,7 +173,8 @@ classifies every **Attribute** via a three-step rule:
 
 Per-column fast paths sit on top of the classification, in the sinks: JSON-typed columns
 emit wire format (see [config.md](config.md) `json_column_emit`), datetime columns splice the
-raw database string into ISO-8601 (`DateTimeFormat`) instead of building a `Time`, and Hash
+raw database string into ISO-8601 (`DateTimeFormat`) instead of building a `Time` (a
+time-zone-aware column only while `Time.zone` is UTC or unset, read once per serialize call), and Hash
 mode skips the `cast_datetime` wrapper for column types whose cast value cannot change
 (`AccessClassifier::PLAIN_TYPES`).
 

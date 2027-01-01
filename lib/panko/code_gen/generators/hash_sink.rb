@@ -34,7 +34,7 @@ module Panko::CodeGen
       end
 
       def entry_params
-        "record, context, scope, filters"
+        "record, #{call_args}, filters"
       end
 
       # Hash mode needs no constants beyond +FIELD_INDEX+.
@@ -47,14 +47,15 @@ module Panko::CodeGen
           "def serialize_one(record, context: nil, scope: nil, filters: nil)"
         builder.line signature
         builder.indent do
+          emit_time_zone_check(builder)
           if config.supports_root_key
             builder.line "validate_root_key!(root_key)"
-            emit_serialize_branch(builder, "#{GeneratedNames.to_hash_unfiltered}(record, context, scope)",
-              "#{GeneratedNames.to_hash}(record, context, scope, filters)", assign_result: true)
+            emit_serialize_branch(builder, "#{GeneratedNames.to_hash_unfiltered}(record, #{call_args})",
+              "#{GeneratedNames.to_hash}(record, #{call_args}, filters)", assign_result: true)
             builder.line "root_key ? {root_key => result} : result"
           else
-            emit_serialize_branch(builder, "#{GeneratedNames.to_hash_unfiltered}(record, context, scope)",
-              "#{GeneratedNames.to_hash}(record, context, scope, filters)", assign_result: false)
+            emit_serialize_branch(builder, "#{GeneratedNames.to_hash_unfiltered}(record, #{call_args})",
+              "#{GeneratedNames.to_hash}(record, #{call_args}, filters)", assign_result: false)
           end
         end
         builder.line "end"
@@ -66,17 +67,18 @@ module Panko::CodeGen
           "def serialize_many(records, context: nil, scope: nil, filters: nil)"
         builder.line signature
         builder.indent do
+          emit_time_zone_check(builder)
           if config.supports_root_key
             builder.line "validate_root_key!(root_key)"
             emit_serialize_branch(builder,
-              "records.map { |r| #{GeneratedNames.to_hash_unfiltered}(r, context, scope) }",
-              "records.map { |r| #{GeneratedNames.to_hash}(r, context, scope, filters) }",
+              "records.map { |r| #{GeneratedNames.to_hash_unfiltered}(r, #{call_args}) }",
+              "records.map { |r| #{GeneratedNames.to_hash}(r, #{call_args}, filters) }",
               assign_result: true)
             builder.line "root_key ? {root_key => result} : result"
           else
             emit_serialize_branch(builder,
-              "records.map { |r| #{GeneratedNames.to_hash_unfiltered}(r, context, scope) }",
-              "records.map { |r| #{GeneratedNames.to_hash}(r, context, scope, filters) }",
+              "records.map { |r| #{GeneratedNames.to_hash_unfiltered}(r, #{call_args}) }",
+              "records.map { |r| #{GeneratedNames.to_hash}(r, #{call_args}, filters) }",
               assign_result: false)
           end
         end
@@ -128,7 +130,7 @@ module Panko::CodeGen
 
       def specialized_attribute(attribute, ar_model, config, index, builder)
         if RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
-          datetime_column_attribute(attribute, config, index, builder)
+          datetime_column_attribute(attribute, ar_model, config, index, builder)
         else
           attribute(
             attribute,
@@ -227,7 +229,7 @@ module Panko::CodeGen
 
       def unfiltered_attribute(attribute, config, read_expr, ar_model, builder)
         if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
-          return datetime_column_attribute_body(attribute, config, builder)
+          return datetime_column_attribute_body(attribute, ar_model, config, builder)
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
         cast = !ar_model || !RecordAccess::Specialized.plain_column_attribute?(attribute, ar_model)
@@ -248,7 +250,7 @@ module Panko::CodeGen
         key_lit = key_literal(attribute.name, config)
         if ar_model && RecordAccess::Specialized.datetime_column_attribute?(attribute, ar_model)
           source_lit = GeneratedNames.string_literal(attribute.source)
-          return "#{key_lit} => (Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit})) || " \
+          return "#{key_lit} => (#{RecordAccess::Specialized.raw_datetime_expr(attribute, ar_model)} || " \
             "Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})))"
         end
         expr = ar_model ? RecordAccess::Specialized.attribute_read_expr(attribute, ar_model) : read_expr.call(attribute.source)
@@ -262,9 +264,9 @@ module Panko::CodeGen
         ivar = GeneratedNames.serializer_ivar(position)
         case association.kind
         when :has_one
-          "#{key_lit} => ((value = #{source_read_expr}).nil? ? nil : #{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope))"
+          "#{key_lit} => ((value = #{source_read_expr}).nil? ? nil : #{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, #{call_args}))"
         when :has_many
-          "#{key_lit} => #{source_read_expr}&.map { |element| #{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope) }"
+          "#{key_lit} => #{source_read_expr}&.map { |element| #{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, #{call_args}) }"
         end
       end
 
@@ -343,7 +345,7 @@ module Panko::CodeGen
             emit_filtered_child_branch(association, position, "value", builder)
           else
             child_write(association, position, "value", builder) do |ivar|
-              "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope)"
+              "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, #{call_args})"
             end
           end
         end
@@ -357,12 +359,12 @@ module Panko::CodeGen
             emit_filtered_child_branch(association, position, "value", builder, assign_to: "result[#{key_lit}] = ")
           elsif association.variants.empty?
             builder.line "result[#{key_lit}] = #{GeneratedNames.serializer_ivar(position)}." \
-              "#{GeneratedNames.to_hash_unfiltered}(value, context, scope)"
+              "#{GeneratedNames.to_hash_unfiltered}(value, #{call_args})"
           else
             builder.line "result[#{key_lit}] = begin"
             builder.indent do
               child_write(association, position, "value", builder) do |ivar|
-                "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, context, scope)"
+                "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(value, #{call_args})"
               end
             end
             builder.line "end"
@@ -376,13 +378,13 @@ module Panko::CodeGen
         builder.line "#{assign_to}if child_filter.equal?(Panko::CodeGen::Filter::None)"
         builder.indent do
           child_write(association, position, record_expr, builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(#{record_expr}, context, scope)"
+            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(#{record_expr}, #{call_args})"
           end
         end
         builder.line "else"
         builder.indent do
           child_write(association, position, record_expr, builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash}(#{record_expr}, context, scope, child_filter)"
+            "#{ivar}.#{GeneratedNames.to_hash}(#{record_expr}, #{call_args}, child_filter)"
           end
         end
         builder.line "end"
@@ -392,7 +394,7 @@ module Panko::CodeGen
       def has_many(association, position, source_read_expr, key_lit, builder, filtered:)
         unless filtered
           has_many_assign(association, position, source_read_expr, key_lit, builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope)"
+            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, #{call_args})"
           end
           return
         end
@@ -401,13 +403,13 @@ module Panko::CodeGen
         builder.line "if child_filter.equal?(Panko::CodeGen::Filter::None)"
         builder.indent do
           has_many_assign(association, position, source_read_expr, key_lit, builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, context, scope)"
+            "#{ivar}.#{GeneratedNames.to_hash_unfiltered}(element, #{call_args})"
           end
         end
         builder.line "else"
         builder.indent do
           has_many_assign(association, position, source_read_expr, key_lit, builder) do |ivar|
-            "#{ivar}.#{GeneratedNames.to_hash}(element, context, scope, child_filter)"
+            "#{ivar}.#{GeneratedNames.to_hash}(element, #{call_args}, child_filter)"
           end
         end
         builder.line "end"
@@ -427,15 +429,15 @@ module Panko::CodeGen
 
       # +format_raw+ returns nil for raw values it cannot format; the typed-read
       # fallback then goes through +cast_datetime+ so a Time still becomes a String.
-      def datetime_column_attribute(attribute, config, index, builder)
+      def datetime_column_attribute(attribute, ar_model, config, index, builder)
         builder.line filter_check_expr(index)
-        builder.indent { datetime_column_attribute_body(attribute, config, builder) }
+        builder.indent { datetime_column_attribute_body(attribute, ar_model, config, builder) }
         builder.line "end"
       end
 
-      def datetime_column_attribute_body(attribute, config, builder)
+      def datetime_column_attribute_body(attribute, ar_model, config, builder)
         source_lit = GeneratedNames.string_literal(attribute.source)
-        builder.line "value = Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+        builder.line "value = #{RecordAccess::Specialized.raw_datetime_expr(attribute, ar_model)}"
         if config.omit_nil_attributes
           builder.line "value = Panko::CodeGen.cast_datetime(record._read_attribute(#{source_lit})) if value.nil?"
           builder.line "result[#{key_literal(attribute.name, config)}] = value unless value.nil?"

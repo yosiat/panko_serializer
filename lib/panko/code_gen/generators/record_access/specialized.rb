@@ -29,11 +29,11 @@ module Panko::CodeGen
         end
 
         def self.emit_unfiltered(descriptor, config, ar_model, builder, sink)
-          builder.line "def #{GeneratedNames.to_hash_unfiltered}(record, context, scope)"
+          builder.line "def #{GeneratedNames.to_hash_unfiltered}(record, #{sink.call_args})"
           builder.indent do
             emit_model_guard(
               descriptor, config,
-              "#{sink.generic_entry_name}(record, context, scope, Panko::CodeGen::Filter::None)",
+              "#{sink.generic_entry_name}(record, #{sink.call_args}, Panko::CodeGen::Filter::None)",
               builder
             )
             Generic.emit_parent_class_ivar_writes(descriptor, builder)
@@ -102,6 +102,24 @@ module Panko::CodeGen
           return false unless ::ActiveRecord.default_timezone == :utc
           return false unless ActiveRecord::AccessClassifier.datetime_typed?(ar_model, attribute.source)
           ActiveRecord::AccessClassifier.classify(ar_model, attribute.source) == :column
+        end
+
+        def self.raw_datetime_expr(attribute, ar_model)
+          source_lit = GeneratedNames.string_literal(attribute.source)
+          expr = "Panko::CodeGen::DateTimeFormat.format_raw(record.read_attribute_before_type_cast(#{source_lit}))"
+          return expr unless ActiveRecord::AccessClassifier.time_zone_aware?(ar_model, attribute.source)
+          "(#{expr} if utc_time_zone)"
+        end
+
+        # Whether any class in the tree emits a {raw_datetime_expr} that needs +Time.zone+.
+        def self.zoned?(root)
+          DescriptorWalk.in_emit_order(root).any? do |descriptor|
+            ar_model = ar_model(descriptor)
+            descriptor.attributes.any? do |attribute|
+              datetime_column_attribute?(attribute, ar_model) &&
+                ActiveRecord::AccessClassifier.time_zone_aware?(ar_model, attribute.source)
+            end
+          end
         end
 
         def self.plain_column_attribute?(attribute, ar_model)

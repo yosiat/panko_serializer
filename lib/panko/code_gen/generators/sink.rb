@@ -3,6 +3,22 @@
 module Panko::CodeGen
   module Generators
     class Sink
+      # +zoned+: the tree has a time-zone-aware datetime column, so each serialize call reads
+      # +Time.zone+ once and passes the answer to every record. Per record, the lookup shows up
+      # on small serializers.
+      def initialize(zoned: false)
+        @zoned = zoned
+      end
+
+      # The arguments every generated record method takes and passes on unchanged.
+      def call_args
+        @zoned ? "context, scope, utc_time_zone" : "context, scope"
+      end
+
+      def emit_time_zone_check(builder)
+        builder.line "utc_time_zone = Panko::CodeGen::DateTimeFormat.utc_time_zone?" if @zoned
+      end
+
       def filter_check_expr(index)
         bits_per_word = Filter::Indexed::BITS_PER_WORD
         "if (#{GeneratedNames.mask_local(index / bits_per_word)} & #{1 << (index % bits_per_word)}) == 0"

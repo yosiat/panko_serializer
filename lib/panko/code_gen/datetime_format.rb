@@ -8,6 +8,17 @@ module Panko::CodeGen
 
     module_function
 
+    # Whether a time-zone-aware read writes a trailing "Z", as {format_raw} does. Without a zone
+    # Rails keeps the UTC Time. Other names for UTC only miss the fast path.
+    def utc_time_zone?
+      zone = ::Time.zone
+      # Runs on every serialize call, and comparing the names costs more than the rest of the check.
+      return true if zone.nil? || zone.equal?(@utc_zone)
+      return false unless zone.name == "UTC" || zone.name == "Etc/UTC"
+      @utc_zone = zone
+      true
+    end
+
     # Returns +nil+ when +raw+ is not a DB datetime String (a dirty attribute holding
     # a Time, a nil column, another adapter format); callers then use the type-cast read.
     def format_raw(raw)
